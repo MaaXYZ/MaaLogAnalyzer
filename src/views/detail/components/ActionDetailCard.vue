@@ -48,33 +48,43 @@ const actionDetailRows = computed(() =>
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
-// 目标区域（随机/滑动范围）；Click 的 box 是 [x,y,w,h] Rect
+// 识别命中框：MaaFW 的 ActionDetail.box 记录的是“前序识别框”(reco_hit)，不是动作 target。
+// 真正落点看 detail.point（下方十字），虚线框只代表识别到了哪里。
 const actionBox = computed<[number, number, number, number] | null>(() => {
   const box = props.currentActionDetails?.box
   if (!Array.isArray(box) || box.length !== 4) return null
   if (!box.every(isNum)) return null
+  // DoNothing / 按键类等动作的 ActionDetail.box 是空矩形 [0,0,0,0]，
+  // 此时识别框无意义（实际识别框在 reco_details 里），不画也不显示。
+  if (box[2] <= 0 || box[3] <= 0) return null
   return box as [number, number, number, number]
 })
 
-// 实际落点：detail.point 优先（Click 随机偏移后的真坐标），否则 box 中心，
-// box 是 2 元点时直接用
+// 实际落点只认 detail.point（controller 真正点击的坐标）。
+// 不要用识别框中心兜底：Swipe 的落点看 begin/end、DoNothing 是空框，
+// 兜底出的“中心点”会画到完全无关的位置。
 const actionPoint = computed<[number, number] | null>(() => {
+  // TouchUp 的 detail.point 是框架固定写入的 [0,0] 占位值（实际只用 contact），
+  // 直接忽略，否则会在截图左上角画一个错误十字。
+  if (props.currentActionDetails?.action === 'TouchUp') return null
   const point = props.currentActionDetails?.detail?.point
   if (Array.isArray(point) && point.length === 2 && point.every(isNum)) {
     return point as [number, number]
   }
-  const box = props.currentActionDetails?.box
-  if (!Array.isArray(box)) return null
-  if (box.length === 2 && box.every(isNum)) {
-    return box as [number, number]
-  }
-  if (box.length === 4 && box.every(isNum)) {
-    return [box[0] + box[2] / 2, box[1] + box[3] / 2]
-  }
   return null
 })
 
-// 把目标框 + 落点直接烘进截图像素（canvas 合成 data URL）：
+// 截图下的说明只描述真实画出来的标记，避免“没有也照写”的误导
+const actionMarkerHint = computed(() => {
+  const hasBox = !!actionBox.value
+  const hasPoint = !!actionPoint.value
+  if (hasBox && hasPoint) return '动作位置（识别帧，虚线=识别框，十字=实际落点）'
+  if (hasBox) return '动作位置（识别帧，虚线=识别框）'
+  if (hasPoint) return '动作位置（识别帧，十字=实际落点）'
+  return '动作位置（识别帧）'
+})
+
+// 把识别框 + 落点直接烘进截图像素（canvas 合成 data URL）：
 // 用户点开 n-image 大图预览时 CSS 叠层会丢，烘进图里就一直在
 const resolvedScreenshot = computed(() =>
   props.actionScreenshot ? props.resolveImageSrc(props.actionScreenshot) : null,
@@ -100,7 +110,7 @@ watch(
     const ctx = canvas.getContext('2d')!
     ctx.drawImage(img, 0, 0)
 
-    // 目标区域（虚线红框）：Click 的 box 是随机点击范围
+    // 识别框（虚线红框）：取自 ActionDetail.box（MaaFW 记录的是识别命中框，不是 target）
     if (box) {
       ctx.save()
       ctx.strokeStyle = '#f03e3e'
@@ -204,11 +214,11 @@ const handleSearchInSource = () => {
       </n-descriptions-item>
 
       <n-descriptions-item
-        label="目标位置"
+        label="识别位置"
         :span="props.descriptionColumns"
-        v-if="props.currentActionDetails?.box"
+        v-if="actionBox"
       >
-        <n-text code> [{{ props.currentActionDetails.box.join(', ') }}] </n-text>
+        <n-text code> [{{ actionBox.join(', ') }}] </n-text>
       </n-descriptions-item>
 
       <n-descriptions-item
@@ -229,7 +239,7 @@ const handleSearchInSource = () => {
           {{
             props.currentActionStatus === 'failed' && props.actionErrorImage
               ? '失败截图'
-              : '动作位置（识别帧，虚线=点击范围）'
+              : actionMarkerHint
           }}
         </n-text>
         <n-button

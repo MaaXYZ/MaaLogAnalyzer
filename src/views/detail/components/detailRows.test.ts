@@ -138,6 +138,20 @@ describe('detailRows', () => {
     ])
   })
 
+  it('omits the placeholder point for TouchUp rows', () => {
+    const rows = buildActionDetailRows(
+      {
+        action: 'TouchUp',
+        detail: { contact: 2, point: [0, 0], pressure: 0, auto_up: false },
+      },
+      2,
+    )
+
+    // point 是框架写入的 [0,0] 占位值，不应作为“实际坐标”展示
+    expect(rows.map((row) => row.label)).toEqual(['触点'])
+    expect(rows[0].value).toBe(2)
+  })
+
   it('formats nested values predictably for table cells', () => {
     expect(formatDetailValue([1, [2, 3], true])).toBe('[1, [2, 3], true]')
     expect(formatDetailValue({ a: 1 })).toBe('{"a":1}')

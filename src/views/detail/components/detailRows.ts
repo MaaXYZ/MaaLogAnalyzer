@@ -212,6 +212,10 @@ export const buildActionDetailRows = (
       pushValue(rows, '截图质量', pickFirst(detail, ['quality']))
       pushValue(rows, '详情结果', pickFirst(detail, ['success']))
       break
+    case 'TouchUp':
+      // TouchUp 的 point 是框架固定写入的 [0,0] 占位值，真正只用 contact，不展示坐标
+      pushValue(rows, '触点', pickFirst(detail, ['contact']))
+      break
     default:
       pushValue(rows, '实际坐标', pickFirst(detail, ['point']))
       pushValue(rows, '起点', pickFirst(detail, ['begin']))
