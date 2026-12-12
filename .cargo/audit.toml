@@ -7,4 +7,21 @@ ignore = [
   # glib 由 Linux 端 GTK 3 绑定（gtk 0.18 → glib 0.18）引入，版本由 Tauri 2 的 GTK 栈锁定；
   # 单独升 glib 到 0.19+ 会与 gtk 0.18 的 trait 实现不兼容。等 Tauri 升级到新 GTK 栈后移除本条。
   "RUSTSEC-2024-0429",
+
+  # 以下 7 条均为 unmaintained（无人维护）告警，不是漏洞；来自 Tauri 2 的传递依赖，
+  # 本仓库无法单独修复，待上游更新后移除对应条目。
+  #
+  # chrono：经 serde_with 3.x 引入（Tauri 工具链的时间序列化）。chrono 已被上游标记不再维护，
+  # 但 serde_with 仍依赖它；等 serde_with 换用其它时间库后移除本条。
+  "RUSTSEC-2026-0543",
+  # proc-macro-error：GTK 3 绑定的 glib-macros / gtk3-macros 使用，仅编译期 proc-macro，无运行时暴露；
+  # 等 Tauri 的 GTK 栈升级后移除。
+  "RUSTSEC-2024-0370",
+  # unic-* 系列：由 urlpattern 0.3.0（tauri-utils 解析 IPC 资源匹配）经 unic-ucd-ident 引入；
+  # 等 urlpattern / tauri-utils 换掉 unicode 表实现后移除。
+  "RUSTSEC-2025-0075", # unic-char-range
+  "RUSTSEC-2025-0080", # unic-common
+  "RUSTSEC-2025-0081", # unic-char-property
+  "RUSTSEC-2025-0098", # unic-ucd-version
+  "RUSTSEC-2025-0100", # unic-ucd-ident
 ]
