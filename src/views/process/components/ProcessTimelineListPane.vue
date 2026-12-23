@@ -18,6 +18,7 @@ const props = withDefaults(
     wrapperStyle?: string
     captureWheelUp?: boolean
     selectedNodeId?: number | null
+    selectedFlowItemId?: string | null
     safeScrollToItem?: (index: number) => Promise<boolean>
     preserveScrollOnActivate?: boolean
   }>(),
@@ -48,7 +49,6 @@ const emit = defineEmits<{
 
 <template>
   <node-timeline-list
-    data-hotkey-panel="node-timeline"
     :nodes="props.currentNodes"
     :selected-task-key="props.selectedTaskKey"
     :display-mode="props.displayMode"
@@ -60,6 +60,7 @@ const emit = defineEmits<{
     :wrapper-style="props.wrapperStyle"
     :capture-wheel-up="props.captureWheelUp"
     :selected-node-id="props.selectedNodeId ?? null"
+    :selected-flow-item-id="props.selectedFlowItemId"
     :safe-scroll-to-item="props.safeScrollToItem"
     :preserve-scroll-on-activate="props.preserveScrollOnActivate"
     @scroller-mounted="emit('scroller-mounted', $event)"

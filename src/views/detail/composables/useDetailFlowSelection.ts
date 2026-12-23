@@ -1,8 +1,10 @@
 import { computed, type Ref } from 'vue'
-import type { NodeInfo, UnifiedFlowItem } from '../../../types'
+import type { NodeInfo, RecognitionAttempt, UnifiedFlowItem } from '../../../types'
+import { isMainAction } from '../../process/utils/executionFrames'
 import {
   buildNodeActionTimelineItems,
   buildNodeFlowItems,
+  buildNodeRecognitionAttempts,
 } from '@windsland52/maa-log-parser/node-flow'
 
 interface UseDetailFlowSelectionOptions {
@@ -43,6 +45,42 @@ const resolveSyntheticFlowItem = (node: NodeInfo, flowItemId: string): UnifiedFl
 }
 
 export const useDetailFlowSelection = (options: UseDetailFlowSelectionOptions) => {
+  const pickRecognitionErrorImage = (attempts: RecognitionAttempt[]): string | null => {
+    for (let index = attempts.length - 1; index >= 0; index -= 1) {
+      const attempt = attempts[index]
+      if (attempt.error_image) return attempt.error_image
+      if (attempt.nested_nodes?.length) {
+        const nested = pickRecognitionErrorImage(attempt.nested_nodes)
+        if (nested) return nested
+      }
+    }
+    return null
+  }
+
+  const pickFlowErrorImage = (items: UnifiedFlowItem[]): string | null => {
+    for (let index = items.length - 1; index >= 0; index -= 1) {
+      const item = items[index]
+      if (item.error_image) return item.error_image
+      if (item.children?.length) {
+        const nested = pickFlowErrorImage(item.children)
+        if (nested) return nested
+      }
+    }
+    return null
+  }
+
+  const selectedNodeDisplayErrorImage = computed(() => {
+    const node = options.selectedNode.value
+    if (!node) return null
+    if (node.error_image) return node.error_image
+    if (node.status !== 'failed') return null
+
+    const recognitionErrorImage = pickRecognitionErrorImage(buildNodeRecognitionAttempts(node))
+    if (recognitionErrorImage) return recognitionErrorImage
+
+    return pickFlowErrorImage(buildNodeFlowItems(node))
+  })
+
   const selectedFlowItem = computed<UnifiedFlowItem | null>(() => {
     if (!options.selectedNode.value || !options.selectedFlowItemId.value) return null
     const flattened = flattenFlowItems(buildNodeFlowItems(options.selectedNode.value))
@@ -56,8 +94,14 @@ export const useDetailFlowSelection = (options: UseDetailFlowSelectionOptions) =
   const selectedFlowErrorImage = computed(() => {
     const selected = selectedFlowItem.value
     if (!selected) return null
-    const own = selected.error_image
-    if (own) return own
+    if (selected.error_image) return selected.error_image
+    if (selected.type === 'recognition' || selected.type === 'recognition_node') return null
+    if (selected.type === 'action' || selected.type === 'action_node') {
+      const node = options.selectedNode.value
+      return node && selected.status === 'failed' && isMainAction(node, selected)
+        ? (node.error_image ?? null)
+        : null
+    }
     return pickFirstErrorImage(selected.children)
   })
 
@@ -65,5 +109,6 @@ export const useDetailFlowSelection = (options: UseDetailFlowSelectionOptions) =
     selectedFlowItem,
     isFlowItemSelected,
     selectedFlowErrorImage,
+    selectedNodeDisplayErrorImage,
   }
 }

@@ -16,6 +16,7 @@ export interface SelectedRecognitionQueryTarget {
 
 interface UseBridgeRecognitionOptions {
   getBridge: () => BridgeController | null
+  getSessionId: () => string | null | undefined
   getSelectedRecognitionTarget: () => SelectedRecognitionQueryTarget | null
   toPositiveInteger: (value: unknown) => number | null
   asRecord: (value: unknown) => Record<string, unknown> | null
@@ -23,6 +24,12 @@ interface UseBridgeRecognitionOptions {
   toBridgeImageCacheKey: (sessionId: string, taskId: number, imageRefId: number) => string
   getBridgeImageFromCache: (key: string) => string | null
   saveBridgeImageToCache: (key: string, dataUrl: string) => void
+  getBridgeRecognitionFrame: (taskId: number, recoId: number) => BridgeRecognitionImageState | null
+  saveBridgeRecognitionFrame: (
+    taskId: number,
+    recoId: number,
+    images: BridgeRecognitionImageState,
+  ) => void
 }
 
 export const useBridgeRecognition = (options: UseBridgeRecognitionOptions) => {
@@ -30,6 +37,7 @@ export const useBridgeRecognition = (options: UseBridgeRecognitionOptions) => {
   const bridgeRecognitionImageRefs = ref<BridgeCachedImageRefs | null>(null)
   const bridgeRecognitionLoading = ref(false)
   const bridgeRecognitionError = ref<string | null>(null)
+  const inflightFrameRequests = new Map<string, Promise<void>>()
   let bridgeRecoLoadToken = 0
   const { queryBridgeDetail, loadCachedImageDataUrl } = createBridgeRecognitionQuery({
     getBridge: options.getBridge,
@@ -39,6 +47,53 @@ export const useBridgeRecognition = (options: UseBridgeRecognitionOptions) => {
     getBridgeImageFromCache: options.getBridgeImageFromCache,
     saveBridgeImageToCache: options.saveBridgeImageToCache,
   })
+
+  const resolveRecognitionImages = async (sessionId: string, taskId: number, recoId: number) => {
+    const recoResult = await queryBridgeDetail({
+      sessionId,
+      target: 'reco',
+      id: recoId,
+      taskId,
+      task_id: taskId,
+    })
+    const resolved = await resolveBridgeRecognitionImages({
+      recoData: recoResult.data,
+      sessionId,
+      taskId,
+      loadCachedImageDataUrl,
+    })
+    if (options.getSessionId() === sessionId && (resolved.raw || resolved.draws.length > 0)) {
+      options.saveBridgeRecognitionFrame(taskId, recoId, {
+        raw: resolved.raw,
+        draws: resolved.draws,
+      })
+    }
+    return resolved
+  }
+
+  const prefetchBridgeRecognitionFrame = async (taskId: number, recoId: number) => {
+    const bridge = options.getBridge()
+    if (!bridge?.enabled) return
+    const sessionId = options.getSessionId()
+    if (!sessionId) return
+    if (options.getBridgeRecognitionFrame(taskId, recoId)) return
+
+    const requestKey = `${sessionId}:${taskId}:${recoId}`
+    const existing = inflightFrameRequests.get(requestKey)
+    if (existing) return existing
+
+    const request = (async () => {
+      try {
+        await resolveRecognitionImages(sessionId, taskId, recoId)
+      } catch {
+        // Timeline frame cache is best-effort.
+      } finally {
+        inflightFrameRequests.delete(requestKey)
+      }
+    })()
+    inflightFrameRequests.set(requestKey, request)
+    await request
+  }
 
   const clearBridgeRecognitionState = () => {
     bridgeRecognitionImageRefs.value = null
@@ -76,28 +131,16 @@ export const useBridgeRecognition = (options: UseBridgeRecognitionOptions) => {
       let requestedDrawCount = 0
 
       for (const recoId of target.recoIds) {
-        const recoResult = await queryBridgeDetail({
-          sessionId: target.sessionId,
-          target: 'reco',
-          id: recoId,
-          taskId: target.taskId,
-          task_id: target.taskId,
-        })
-
-        if (requestToken !== bridgeRecoLoadToken) return
-
         const {
           refs,
           raw,
           draws: resolvedDraws,
           requestedRaw: oneRequestedRaw,
           requestedDrawCount: oneRequestedDrawCount,
-        } = await resolveBridgeRecognitionImages({
-          recoData: recoResult.data,
-          sessionId: target.sessionId,
-          taskId: target.taskId,
-          loadCachedImageDataUrl,
-        })
+        } = await resolveRecognitionImages(target.sessionId, target.taskId, recoId)
+
+        if (options.getSessionId() !== target.sessionId) return
+        if (requestToken !== bridgeRecoLoadToken) return
 
         if (aggregateRefs.raw == null && refs.raw != null) {
           aggregateRefs.raw = refs.raw
@@ -146,5 +189,6 @@ export const useBridgeRecognition = (options: UseBridgeRecognitionOptions) => {
     invalidateBridgeRecognitionLoad,
     clearBridgeRecognitionState,
     loadBridgeRecognitionImages,
+    prefetchBridgeRecognitionFrame,
   }
 }

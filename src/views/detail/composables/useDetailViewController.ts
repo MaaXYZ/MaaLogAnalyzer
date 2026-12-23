@@ -1,6 +1,6 @@
 import { computed } from 'vue'
-import type { NodeInfo, RecognitionAttempt, UnifiedFlowItem } from '../../../types'
-import { useIsMobile } from '../../../composables/useIsMobile'
+import type { NodeInfo } from '../../../types'
+import { executionFrame } from '../../process/utils/executionFrames'
 import { useDetailPresentationState } from './useDetailPresentationState'
 import { useDetailFlowSelection } from './useDetailFlowSelection'
 import { useDetailFlowDetails } from './useDetailFlowDetails'
@@ -13,10 +13,6 @@ import {
   buildRecognitionFocusCardData,
 } from './focus'
 import type { BridgeOpenCropRequest } from './types'
-import {
-  buildNodeFlowItems,
-  buildNodeRecognitionAttempts,
-} from '@windsland52/maa-log-parser/node-flow'
 
 interface DetailViewControllerProps {
   selectedNode: NodeInfo | null
@@ -39,35 +35,15 @@ interface DetailViewControllerProps {
 }
 
 export const useDetailViewController = (props: DetailViewControllerProps) => {
-  const pickRecognitionErrorImage = (attempts: RecognitionAttempt[]): string | null => {
-    for (let index = attempts.length - 1; index >= 0; index -= 1) {
-      const attempt = attempts[index]
-      if (attempt.error_image) return attempt.error_image
-      if (attempt.nested_nodes?.length) {
-        const nested = pickRecognitionErrorImage(attempt.nested_nodes)
-        if (nested) return nested
-      }
-    }
-    return null
-  }
-
-  const pickFlowErrorImage = (items: UnifiedFlowItem[]): string | null => {
-    for (let index = items.length - 1; index >= 0; index -= 1) {
-      const item = items[index]
-      if (item.error_image) return item.error_image
-      if (item.children?.length) {
-        const nested = pickFlowErrorImage(item.children)
-        if (nested) return nested
-      }
-    }
-    return null
-  }
-
-  const { isMobile } = useIsMobile()
   const { rawJsonDefaultExpanded, resolveImageSrc, formatJson, copyToClipboard } =
     useDetailUiHelpers()
 
-  const { selectedFlowItem, isFlowItemSelected, selectedFlowErrorImage } = useDetailFlowSelection({
+  const {
+    selectedFlowItem,
+    isFlowItemSelected,
+    selectedFlowErrorImage,
+    selectedNodeDisplayErrorImage,
+  } = useDetailFlowSelection({
     selectedNode: computed(() => props.selectedNode),
     selectedFlowItemId: computed(() => props.selectedFlowItemId),
   })
@@ -96,9 +72,7 @@ export const useDetailViewController = (props: DetailViewControllerProps) => {
     getFlowTypeLabel,
     showNodeCompletedRow,
     nodeCompletedValue,
-    descriptionColumns,
   } = useDetailPresentationState({
-    isMobile,
     selectedNode: computed(() => props.selectedNode),
     selectedFlowItem,
     currentRecognitionItem,
@@ -130,41 +104,12 @@ export const useDetailViewController = (props: DetailViewControllerProps) => {
     bridgeNodeDefinition: computed(() => props.bridgeNodeDefinition),
   })
 
-  const selectedNodeDisplayErrorImage = computed(() => {
-    const node = props.selectedNode
-    if (!node) return null
-    if (node.error_image) return node.error_image
-    if (node.status !== 'failed') return null
-
-    const recognitionErrorImage = pickRecognitionErrorImage(buildNodeRecognitionAttempts(node))
-    if (recognitionErrorImage) return recognitionErrorImage
-
-    return pickFlowErrorImage(buildNodeFlowItems(node))
-  })
-
-  const currentActionErrorImage = computed(() => {
-    if (!currentActionItem.value) return null
-    if (currentActionStatus.value !== 'failed') return null
-    if (currentActionItem.value.error_image) return currentActionItem.value.error_image
-    return props.selectedNode?.error_image ?? null
-  })
-
-  // 动作落点标记用的截图 = 动作作用的那一帧（识别帧），不是 on_error 帧：
-  // on_error 是动作之后才截的异常屏，把点击点画在它上面是错的。
-  // 优先级：实时桥接 raw > 选中/命中 reco 的 vision_image > 节点 error_image（本地日志兜底）
   const currentActionScreenshot = computed(() => {
-    if (bridgeRecognitionRawImage.value) {
-      return bridgeRecognitionRawImage.value
-    }
     const node = props.selectedNode
-    const attempts = node ? buildNodeRecognitionAttempts(node) : []
-    const hitAttempt = [...attempts].reverse().find((item) => item?.reco_details?.box != null)
-    const trimOrNull = (v: unknown): string | null =>
-      typeof v === 'string' && v.trim().length > 0 ? v : null
-    const vision =
-      trimOrNull(currentRecognitionItem.value?.vision_image) ?? trimOrNull(hitAttempt?.vision_image)
-    if (vision) return vision
-    return currentActionErrorImage.value
+    const action = currentActionItem.value
+    if (!node || !action) return null
+    const frame = executionFrame(node, action, props.bridgeRecognitionImages)
+    return frame?.action ? frame.source : selectedFlowErrorImage.value
   })
 
   const openSelectedFlowErrorInCrop = () =>
@@ -219,7 +164,6 @@ export const useDetailViewController = (props: DetailViewControllerProps) => {
     getFlowTypeLabel,
     showNodeCompletedRow,
     nodeCompletedValue,
-    descriptionColumns,
     isVscodeLaunchEmbed,
     bridgeRecognitionRawImage,
     bridgeRecognitionDrawImages,
@@ -231,7 +175,6 @@ export const useDetailViewController = (props: DetailViewControllerProps) => {
     openSelectedNodeErrorInCrop,
     formattedBridgeNodeDefinition,
     selectedNodeDisplayErrorImage,
-    currentActionErrorImage,
     currentActionScreenshot,
     currentFocusCard,
   }

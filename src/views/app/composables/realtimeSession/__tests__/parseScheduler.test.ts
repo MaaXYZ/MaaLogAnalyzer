@@ -16,7 +16,6 @@ const createHarness = (session: RealtimeSessionState) => {
   const appendRealtimeLines = vi.fn<(lines: string[]) => void>()
   const getTasksSnapshot = vi.fn<() => unknown[]>(() => [{ task_id: 1 }])
   const applyParsedTasks = vi.fn<(tasks: unknown[], preserveSelection: boolean) => void>()
-  const syncRealtimeLoadedTarget = vi.fn<(value: RealtimeSessionState) => void>()
   const realtimeSession = ref<RealtimeSessionState | null>(session)
   const scheduler = createRealtimeParseScheduler({
     parseIntervalMs: PARSE_INTERVAL_MS,
@@ -24,14 +23,12 @@ const createHarness = (session: RealtimeSessionState) => {
     appendRealtimeLines,
     getTasksSnapshot,
     applyParsedTasks,
-    syncRealtimeLoadedTarget,
   })
 
   return {
     appendRealtimeLines,
     getTasksSnapshot,
     applyParsedTasks,
-    syncRealtimeLoadedTarget,
     realtimeSession,
     scheduler,
   }
@@ -75,7 +72,6 @@ describe('createRealtimeParseScheduler', () => {
     expect(harness.appendRealtimeLines).toHaveBeenNthCalledWith(2, ['head', 'tail'])
     expect(session.pendingLines).toEqual([])
     expect(harness.applyParsedTasks).toHaveBeenCalledTimes(1)
-    expect(harness.syncRealtimeLoadedTarget).toHaveBeenCalledTimes(1)
     expect(harness.scheduler.realtimeParseFailed.value).toBe(false)
   })
 
@@ -98,7 +94,6 @@ describe('createRealtimeParseScheduler', () => {
     expect(harness.appendRealtimeLines).toHaveBeenCalledTimes(1)
     expect(harness.getTasksSnapshot).toHaveBeenCalledTimes(2)
     expect(harness.applyParsedTasks).toHaveBeenCalledTimes(1)
-    expect(harness.syncRealtimeLoadedTarget).toHaveBeenCalledTimes(1)
   })
 
   it('only acknowledges the captured prefix when new lines arrive during append', async () => {

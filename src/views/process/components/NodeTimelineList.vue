@@ -26,6 +26,7 @@ const props = withDefaults(
     wrapperStyle?: string
     captureWheelUp?: boolean
     selectedNodeId?: number | null
+    selectedFlowItemId?: string | null
     safeScrollToItem?: (index: number) => Promise<boolean>
     preserveScrollOnActivate?: boolean
   }>(),
@@ -111,6 +112,7 @@ const setLocalScrollerRef = (value: Element | object | null) => {
             <node-card
               :node="item"
               :selected="selectedNodeId != null && selectedNodeId === item.node_id"
+              :selected-flow-item-id="selectedNodeId === item.node_id ? selectedFlowItemId : null"
               :is-vscode-launch-embed="isVscodeLaunchEmbed"
               :bridge-request-task-doc="bridgeRequestTaskDoc"
               :bridge-reveal-task="bridgeRevealTask"

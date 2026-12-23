@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
+import { inject, ref, watch, nextTick } from 'vue'
+import { executionPreviewKey } from './process/composables/useExecutionTrack'
 import { NCard, NFlex, NScrollbar, NEmpty } from 'naive-ui'
 import type { ScrollbarInst } from 'naive-ui'
 import type { NodeInfo, TaskInfo } from '../types'
@@ -12,6 +13,7 @@ import NodeDetailCard from './detail/components/NodeDetailCard.vue'
 import FocusDetailCard from './detail/components/FocusDetailCard.vue'
 import TaskOverviewCard from './detail/components/TaskOverviewCard.vue'
 
+const preview = inject(executionPreviewKey, null)
 const props = defineProps<{
   selectedNode: NodeInfo | null
   selectedFlowItemId?: string | null
@@ -33,7 +35,6 @@ const props = defineProps<{
   bridgeNodeDefinitionLoading?: boolean
   bridgeNodeDefinitionError?: string | null
   bridgeOpenCrop?: ((request: BridgeOpenCropRequest) => Promise<void>) | null
-  onSearchInSource?: (keyword: string, locate?: string) => void
 }>()
 
 const {
@@ -48,6 +49,7 @@ const {
   currentRecognition,
   hasRecognition,
   currentActionDetails,
+  currentActionItem,
   hasAction,
   currentActionStatus,
   statusType,
@@ -60,7 +62,6 @@ const {
   getFlowTypeLabel,
   showNodeCompletedRow,
   nodeCompletedValue,
-  descriptionColumns,
   isVscodeLaunchEmbed,
   bridgeRecognitionRawImage,
   bridgeRecognitionDrawImages,
@@ -72,15 +73,14 @@ const {
   openSelectedNodeErrorInCrop,
   formattedBridgeNodeDefinition,
   selectedNodeDisplayErrorImage,
-  currentActionErrorImage,
   currentActionScreenshot,
   currentFocusCard,
 } = useDetailViewController(props)
 
-// 1. 创建滚动条的引用
 const scrollbarRef = ref<ScrollbarInst | null>(null)
+const descriptionColumns = 1
 
-// 2. 仅当选中项的"身份"发生变化时才回顶，避免实时模式下同一节点更新导致频繁跳顶
+// 仅在切换选中项时回顶，避免实时更新打断阅读。
 watch(
   [() => props.selectedNode?.node_id, () => props.selectedFlowItemId],
   ([newNodeId, newFlowId], [oldNodeId, oldFlowId]) => {
@@ -119,6 +119,7 @@ watch(
           <recognition-detail-card
             v-if="hasRecognition"
             class="inspector-card"
+            :show-inline-images="!preview"
             :current-recognition="currentRecognition"
             :current-attempt="currentAttempt"
             :description-columns="descriptionColumns"
@@ -136,31 +137,31 @@ watch(
             :format-json="formatJson"
             :copy-to-clipboard="copyToClipboard"
             :open-recognition-in-crop="openRecognitionInCrop"
-            :on-search-in-source="props.onSearchInSource"
           />
 
           <action-detail-card
             v-if="hasAction"
             class="inspector-card"
+            :show-inline-images="!preview"
             :current-action-details="currentActionDetails"
+            :current-action-item="currentActionItem"
             :current-action-status="currentActionStatus"
-            :action-error-image="currentActionErrorImage"
+            :action-error-image="selectedFlowErrorImage"
             :action-screenshot="currentActionScreenshot"
             :action-execution-time="actionExecutionTime"
             :description-columns="descriptionColumns"
-            :selected-node="selectedNode"
             :raw-json-default-expanded="rawJsonDefaultExpanded"
             :resolve-image-src="resolveImageSrc"
             :format-json="formatJson"
             :copy-to-clipboard="copyToClipboard"
             :show-open-crop-button="showOpenCropButton"
             :open-error-image-in-crop="openCurrentActionErrorInCrop"
-            :on-search-in-source="props.onSearchInSource"
           />
 
           <flow-fallback-card
             v-if="showFlowFallback && selectedFlowItem"
             class="inspector-card"
+            :show-inline-images="!preview"
             :selected-flow-item="selectedFlowItem"
             :selected-flow-execution-time="selectedFlowExecutionTime"
             :description-columns="descriptionColumns"
@@ -180,6 +181,7 @@ watch(
           <node-detail-card
             v-if="!isFlowItemSelected"
             class="inspector-card"
+            :show-inline-images="!preview"
             :selected-node="selectedNode"
             :node-error-image="selectedNodeDisplayErrorImage"
             :description-columns="descriptionColumns"
@@ -198,7 +200,6 @@ watch(
             :copy-to-clipboard="copyToClipboard"
             :show-open-crop-button="showOpenCropButton"
             :open-error-image-in-crop="openSelectedNodeErrorInCrop"
-            :on-search-in-source="props.onSearchInSource"
           />
         </template>
       </n-flex>
@@ -208,13 +209,62 @@ watch(
 
 <style scoped>
 .detail-inspector-container {
-  padding: 12px; /* 减小外边距 */
+  padding: 0 2px 12px;
 }
 
 /* 核心：将详情页卡片打造成 Inspector 风格 */
 :deep(.n-card.inspector-card) {
-  border: 1px solid var(--n-border-color);
-  background-color: var(--n-color-modal);
+  border: 0;
+  background-color: var(--paper);
+}
+:deep(.inspector-card .n-descriptions-table-wrapper),
+:deep(.inspector-card .n-descriptions-table td),
+:deep(.inspector-card .n-descriptions-table th) {
+  border: none !important;
+  background: transparent !important;
+}
+:deep(.inspector-card .n-descriptions-table) {
+  table-layout: auto;
+  width: 100%;
+}
+:deep(.inspector-card .n-descriptions-table-header) {
+  width: 88px;
+  box-sizing: border-box;
+  color: var(--app-status-neutral-text);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+:deep(.inspector-card .n-descriptions-table-content) {
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:deep(.detail-identity) {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+:deep(.detail-identity > span:first-child) {
+  min-width: 0;
+  font-weight: 500;
+}
+:deep(.detail-related) {
+  margin-top: 12px;
+}
+:deep(.detail-related > summary) {
+  padding: 4px 8px;
+  color: var(--app-status-neutral-text);
+  cursor: pointer;
+}
+:deep(.detail-related > summary:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+:deep(.detail-related[open] > summary) {
+  margin-bottom: 6px;
 }
 
 /* 实现卡片标题吸顶，方便在查看长数据时辨认模块 */
@@ -239,6 +289,7 @@ watch(
 }
 
 /* 针对描述列表的紧凑化处理 */
+:deep(.n-descriptions-table-header),
 :deep(.n-descriptions-table-content) {
   padding: 4px 8px !important;
   font-size: 13px;

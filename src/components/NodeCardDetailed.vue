@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
-import { NCard, NButton, NFlex, NText } from 'naive-ui'
+import { NCard, NButton, NFlex } from 'naive-ui'
 import type { NodeInfo, MergedRecognitionItem } from '../types'
 import { getFlowItemButtonType, getFlowItemShortLabel } from '../utils/flowLabels'
 import TaskDocHoverPopover from './TaskDocHoverPopover.vue'
@@ -8,6 +8,7 @@ import StatusIcon from './StatusIcon.vue'
 import { useNodeCardFlowSectionState } from './nodeCard/useNodeCardFlowSectionState'
 import { buildRecognitionItemKey } from './nodeCard/recognitionListKeys'
 import { resolveStatusButtonType } from './nodeCard/statusButtonType'
+import RecognitionRounds from './nodeCard/RecognitionRounds.vue'
 
 const emit = defineEmits<{
   'select-action': [node: NodeInfo]
@@ -16,7 +17,6 @@ const emit = defineEmits<{
   'toggle-recognition': []
   'toggle-action': []
   'toggle-nested': [attemptIndex: number]
-  'toggle-unrecognized-round': [roundIndex: number]
 }>()
 
 const props = defineProps<{
@@ -28,8 +28,8 @@ const props = defineProps<{
   defaultCollapseNestedActionNodes?: boolean
   isExpanded: (attemptIndex: number) => boolean
   forceExpandRelatedWhileRunning?: boolean
-  fullyUnrecognizedRoundIndexes?: ReadonlySet<number>
-  isUnrecognizedRoundExpanded?: (roundIndex: number) => boolean
+  fullyUnrecognizedRoundIndexes: ReadonlySet<number>
+  selectedAttemptIndex?: number
   isVscodeLaunchEmbed?: boolean
   bridgeRequestTaskDoc?: ((task: string) => Promise<string | null>) | null
 }>()
@@ -76,135 +76,127 @@ const waitFreezesShortLabel = getFlowItemShortLabel('wait_freezes')
       </n-flex>
     </template>
 
-    <n-flex vertical style="gap: 8px">
-      <div
-        v-for="(item, idx) in mergedRecognitionList"
-        :key="buildRecognitionItemKey(item, idx)"
-        class="recognition-item-fragment"
-      >
-        <div
-          v-if="item.isRoundSeparator && recognitionExpanded"
-          class="round-separator round-separator-row"
-        >
-          <n-text depth="3">{{ item.name }}</n-text>
-          <n-button
-            v-if="item.roundIndex != null && fullyUnrecognizedRoundIndexes?.has(item.roundIndex)"
-            size="small"
-            class="fixed-toggle-button round-separator-toggle"
-            @click="emit('toggle-unrecognized-round', item.roundIndex)"
-            @mousedown.prevent
+    <recognition-rounds
+      :key="`${node.node_id}:${node.ts}`"
+      :items="mergedRecognitionList"
+      :fully-unrecognized-round-indexes="fullyUnrecognizedRoundIndexes"
+      :selected-attempt-index="selectedAttemptIndex"
+      :expanded="recognitionExpanded"
+    >
+      <template #default="{ items }">
+        <n-flex vertical style="gap: 8px">
+          <div
+            v-for="(item, idx) in items"
+            :key="buildRecognitionItemKey(item, idx)"
+            class="recognition-item-fragment"
           >
-            {{ isUnrecognizedRoundExpanded?.(item.roundIndex!) ? 'Hide' : 'Show' }}
-          </n-button>
-        </div>
-
-        <n-button
-          v-else-if="recognitionExpanded && item.status === 'not-recognized'"
-          size="small"
-          type="default"
-          ghost
-          disabled
-          style="align-self: flex-start; opacity: 0.5"
-        >
-          <template #icon>
-            <status-icon status="not-recognized" />
-          </template>
-          {{ item.name }}
-        </n-button>
-
-        <template
-          v-else-if="recognitionExpanded || item.status === 'success' || item.status === 'running'"
-        >
-          <n-flex align="center" style="gap: 8px; align-self: flex-start">
-            <task-doc-hover-popover
-              :enabled="isVscodeLaunchEmbed === true"
-              :request-task-doc="bridgeRequestTaskDoc"
-              :task-name="item.attempt?.name ?? item.name"
-            >
-              <n-button
-                size="small"
-                :type="resolveStatusButtonType(item.status)"
-                ghost
-                @click="emit('select-recognition', node, item.attemptIndex!)"
-              >
-                <template #icon>
-                  <status-icon :status="item.status" />
-                </template>
-                {{ item.name }}
-              </n-button>
-            </task-doc-hover-popover>
             <n-button
-              v-if="item.attemptIndex != null && hasRecognitionNestedRows(item.attemptIndex)"
+              v-if="item.status === 'not-recognized'"
               size="small"
-              class="fixed-toggle-button"
-              @click="emit('toggle-nested', item.attemptIndex)"
-              @mousedown.prevent
+              type="default"
+              ghost
+              disabled
+              style="align-self: flex-start; opacity: 0.5"
             >
-              {{ isExpanded(item.attemptIndex) ? 'Hide' : 'Show' }}
+              <template #icon>
+                <status-icon status="not-recognized" />
+              </template>
+              {{ item.name }}
             </n-button>
-          </n-flex>
 
-          <n-flex
-            v-if="
-              item.attemptIndex != null &&
-              hasRecognitionNestedRows(item.attemptIndex) &&
-              isExpanded(item.attemptIndex) &&
-              getRecognitionNestedRows(item.attemptIndex).length > 0
-            "
-            vertical
-            style="gap: 8px"
-          >
-            <template
-              v-for="nested in getRecognitionNestedRows(item.attemptIndex)"
-              :key="`nested-${item.attemptIndex}-${nested.item.id}`"
-            >
-              <n-flex
-                align="center"
-                style="gap: 8px"
-                :style="{ marginLeft: toDetailOffset(nested.depth) }"
-              >
+            <template v-else>
+              <n-flex align="center" style="gap: 8px; align-self: flex-start">
                 <task-doc-hover-popover
                   :enabled="isVscodeLaunchEmbed === true"
                   :request-task-doc="bridgeRequestTaskDoc"
-                  :task-name="nested.item.name"
+                  :task-name="item.attempt?.name ?? item.name"
                 >
                   <n-button
                     size="small"
-                    class="flow-item-button"
-                    :type="getFlowItemButtonType(nested.item)"
+                    :type="resolveStatusButtonType(item.status)"
                     ghost
-                    @click="emit('select-flow-item', node, nested.item.id)"
+                    @click="emit('select-recognition', node, item.attemptIndex!)"
                   >
                     <template #icon>
-                      <status-icon :status="nested.item.status" />
+                      <status-icon :status="item.status" />
                     </template>
-                    <template v-if="nested.item.type === 'wait_freezes'">
-                      [{{ waitFreezesShortLabel }}] {{ nested.item.name
-                      }}{{ formatWaitFreezesMeta(nested.item) }}
-                    </template>
-                    <template v-else-if="nested.item.type === 'recognition_node'">
-                      [{{ recognitionNodeShortLabel }}] {{ nested.item.name }}
-                    </template>
-                    <template v-else>
-                      [{{ getFlowItemShortLabel(nested.item.type) }}] {{ nested.item.name }}
-                    </template>
+                    {{ item.name }}
                   </n-button>
                 </task-doc-hover-popover>
                 <n-button
-                  v-if="nested.hasChildren"
+                  v-if="item.attemptIndex != null && hasRecognitionNestedRows(item.attemptIndex)"
                   size="small"
                   class="fixed-toggle-button"
-                  @click.stop="toggleNestedRecognitionFlowItemExpand(nested.item.id)"
+                  @click="emit('toggle-nested', item.attemptIndex)"
                   @mousedown.prevent
                 >
-                  {{ nested.expanded ? 'Hide' : 'Show' }}
+                  {{ isExpanded(item.attemptIndex) ? 'Hide' : 'Show' }}
                 </n-button>
               </n-flex>
+
+              <n-flex
+                v-if="
+                  item.attemptIndex != null &&
+                  hasRecognitionNestedRows(item.attemptIndex) &&
+                  isExpanded(item.attemptIndex) &&
+                  getRecognitionNestedRows(item.attemptIndex).length > 0
+                "
+                vertical
+                style="gap: 8px"
+              >
+                <template
+                  v-for="nested in getRecognitionNestedRows(item.attemptIndex)"
+                  :key="`nested-${item.attemptIndex}-${nested.item.id}`"
+                >
+                  <n-flex
+                    align="center"
+                    style="gap: 8px"
+                    :style="{ marginLeft: toDetailOffset(nested.depth) }"
+                  >
+                    <task-doc-hover-popover
+                      :enabled="isVscodeLaunchEmbed === true"
+                      :request-task-doc="bridgeRequestTaskDoc"
+                      :task-name="nested.item.name"
+                    >
+                      <n-button
+                        size="small"
+                        class="flow-item-button"
+                        :type="getFlowItemButtonType(nested.item)"
+                        ghost
+                        @click="emit('select-flow-item', node, nested.item.id)"
+                      >
+                        <template #icon>
+                          <status-icon :status="nested.item.status" />
+                        </template>
+                        <template v-if="nested.item.type === 'wait_freezes'">
+                          [{{ waitFreezesShortLabel }}] {{ nested.item.name
+                          }}{{ formatWaitFreezesMeta(nested.item) }}
+                        </template>
+                        <template v-else-if="nested.item.type === 'recognition_node'">
+                          [{{ recognitionNodeShortLabel }}] {{ nested.item.name }}
+                        </template>
+                        <template v-else>
+                          [{{ getFlowItemShortLabel(nested.item.type) }}] {{ nested.item.name }}
+                        </template>
+                      </n-button>
+                    </task-doc-hover-popover>
+                    <n-button
+                      v-if="nested.hasChildren"
+                      size="small"
+                      class="fixed-toggle-button"
+                      @click.stop="toggleNestedRecognitionFlowItemExpand(nested.item.id)"
+                      @mousedown.prevent
+                    >
+                      {{ nested.expanded ? 'Hide' : 'Show' }}
+                    </n-button>
+                  </n-flex>
+                </template>
+              </n-flex>
             </template>
-          </n-flex>
-        </template>
-      </div>
-    </n-flex>
+          </div>
+        </n-flex>
+      </template>
+    </recognition-rounds>
   </n-card>
 
   <n-card v-if="hasActionSection" key="action-section" size="small">
@@ -278,26 +270,6 @@ const waitFreezesShortLabel = getFlowItemShortLabel('wait_freezes')
 </template>
 
 <style scoped>
-.round-separator {
-  display: block;
-  width: 100%;
-  padding: 4px 0;
-  text-align: center;
-  font-size: 12px;
-  letter-spacing: 0.5px;
-}
-
-.round-separator-row {
-  position: relative;
-}
-
-.round-separator-toggle {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
 .fixed-toggle-button {
   width: 56px;
 }

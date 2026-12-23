@@ -2,37 +2,18 @@
 import { computed } from 'vue'
 import { NCard, NFlex, NTag, NText, NButton, NDivider } from 'naive-ui'
 import type { NodeInfo, TaskInfo } from '../../../types'
-import { extractTime, formatDuration } from '../../../utils/formatDuration'
+import {
+  extractTime,
+  formatDuration,
+  parseTimestamp,
+  nodeDuration,
+} from '../../../utils/formatDuration'
 import { describeSourceRef } from '../../../utils/sourceLabel'
 
 const props = defineProps<{
   task: TaskInfo
   onSelectNode?: (node: NodeInfo) => void
 }>()
-
-// 时间戳来源不统一（`2026-02-08 22:59:06.123` / `22:59:06.123` / ISO），
-// 先试 Date.parse，失败再退回到「时分秒.毫秒」自行折算；
-// 跨天或解析失败一律当作「算不出时长」而不是给出负数。
-const parseTimestamp = (ts?: string): number | null => {
-  if (!ts) return null
-  const direct = Date.parse(ts.includes('T') ? ts : ts.replace(' ', 'T'))
-  if (Number.isFinite(direct)) return direct
-  const match = ts.match(/(\d{2}):(\d{2}):(\d{2})(?:[.,](\d{1,3}))?/)
-  if (!match) return null
-  const [, hh, mm, ss, ms] = match
-  return (
-    (Number(hh) * 3600 + Number(mm) * 60 + Number(ss)) * 1000 + (ms ? Number(ms.padEnd(3, '0')) : 0)
-  )
-}
-
-const nodeDuration = (node: NodeInfo): number | null => {
-  const start = parseTimestamp(node.ts)
-  const end = parseTimestamp(node.end_ts)
-  if (start == null || end == null) return null
-  const delta = end - start
-  if (!Number.isFinite(delta) || delta < 0 || delta > 3_600_000) return null
-  return delta
-}
 
 const statusMeta = computed(() => {
   if (props.task.status === 'succeeded') return { label: '成功', type: 'success' as const }
@@ -140,7 +121,7 @@ const selectNode = (node: NodeInfo) => {
       </div>
 
       <n-text depth="3" style="font-size: 12px">
-        在时间线或节点导航中选择节点可查看识别与动作详情。
+        在时间轴中选择节点可查看识别与动作详情。
       </n-text>
     </n-flex>
   </n-card>

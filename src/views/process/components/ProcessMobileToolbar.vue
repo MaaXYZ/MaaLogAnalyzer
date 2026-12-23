@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NFlex, NButton, NIcon, NText, NDropdown } from 'naive-ui'
-import { MenuOutlined, FolderOpenOutlined } from '@vicons/antd'
+import { DownOutlined, FolderOpenOutlined } from '@vicons/antd'
 import type { DropdownOption } from 'naive-ui'
 
 defineProps<{
@@ -25,23 +25,18 @@ const handleReloadSelect = (key: string | number) => {
 </script>
 
 <template>
-  <n-flex align="center" style="gap: 8px">
-    <n-button text style="font-size: 20px" @click="emit('open-task-drawer')">
-      <n-icon><menu-outlined /></n-icon>
-    </n-button>
-    <n-text
-      strong
-      style="
-        font-size: 14px;
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      "
+  <n-flex align="center" :wrap="false" style="gap: 8px; padding-inline: 14px; min-height: 42px">
+    <button
+      type="button"
+      class="task-switch"
+      data-tour="analysis-task-switch"
+      @click="emit('open-task-drawer')"
     >
-      {{ selectedTaskEntry || '选择任务' }}
-    </n-text>
+      <n-text strong style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{
+        selectedTaskEntry || '选择任务'
+      }}</n-text>
+      <n-icon><DownOutlined /></n-icon>
+    </button>
     <n-button
       v-if="showRealtimeStatus"
       size="small"
@@ -71,3 +66,19 @@ const handleReloadSelect = (key: string | number) => {
     </n-dropdown>
   </n-flex>
 </template>
+
+<style scoped>
+.task-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+</style>

@@ -11,7 +11,6 @@ interface CreateFollowSchedulerOptions {
   activeTaskIndex: Ref<number>
   onSelectTask: (task: TaskInfo) => void
   taskListPanelRef: Ref<ScrollablePanelRef | null>
-  nodeNavPanelRef: Ref<ScrollablePanelRef | null>
   scrollToLatestNodeBottom: () => Promise<void>
 }
 
@@ -31,7 +30,6 @@ export const createFollowScheduler = (options: CreateFollowSchedulerOptions) => 
       options.onSelectTask(latestTask)
       await nextTick()
       options.taskListPanelRef.value?.scrollToBottom()
-      options.nodeNavPanelRef.value?.scrollToBottom()
     }
 
     void options.scrollToLatestNodeBottom()

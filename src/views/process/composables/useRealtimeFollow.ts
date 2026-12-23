@@ -19,7 +19,6 @@ export const useRealtimeFollow = (options: UseRealtimeFollowOptions) => {
   const followLast = options.followLast
 
   const taskListPanelRef = ref<ScrollablePanelRef | null>(null)
-  const nodeNavPanelRef = ref<ScrollablePanelRef | null>(null)
   const virtualScroller = ref<DynamicScrollerInstance | null>(null)
 
   // 当前任务的节点列表（添加唯一 key 供虚拟滚动使用）
@@ -47,7 +46,6 @@ export const useRealtimeFollow = (options: UseRealtimeFollowOptions) => {
     activeTaskIndex,
     onSelectTask: options.onSelectTask,
     taskListPanelRef,
-    nodeNavPanelRef,
     scrollToLatestNodeBottom,
   })
 
@@ -110,14 +108,12 @@ export const useRealtimeFollow = (options: UseRealtimeFollowOptions) => {
     activeTaskIndex,
     followLast,
     taskListPanelRef,
-    nodeNavPanelRef,
     virtualScroller,
     currentNodes,
     handleTabChange,
     toggleFollowLast,
     stopFollowOnScrollUp,
     handleFollowWheel,
-    scrollToNode,
     safeScrollToItem,
   }
 }

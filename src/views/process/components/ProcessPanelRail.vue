@@ -4,25 +4,17 @@ import { NButton } from 'naive-ui'
 
 const props = defineProps<{
   taskListCollapsed: boolean
-  nodeNavCollapsed: boolean
   detailViewCollapsed: boolean
   showDetailButton: boolean
 }>()
 
 const emit = defineEmits<{
   'toggle-task-list': []
-  'toggle-node-nav': []
   'expand-detail': []
 }>()
 
-// 这些竖排把手只在面板「收起后」出现，充当展开入口。
-// 面板展开时把它们留在原地会跟面板本身错位（导航把手贴在屏幕最左边、面板却在 200px 之外），
-// 所以展开态的折叠动作交给各自面板标题栏里的按钮。
 const visible = computed(
-  () =>
-    props.taskListCollapsed ||
-    props.nodeNavCollapsed ||
-    (props.detailViewCollapsed && props.showDetailButton),
+  () => props.taskListCollapsed || (props.detailViewCollapsed && props.showDetailButton),
 )
 </script>
 
@@ -38,18 +30,6 @@ const visible = computed(
       @click="emit('toggle-task-list')"
     >
       <span class="panel-tab-handle__text">任务</span>
-    </n-button>
-
-    <n-button
-      v-if="props.nodeNavCollapsed"
-      class="panel-tab-handle panel-tab-handle--left panel-tab-handle--nav"
-      size="tiny"
-      secondary
-      strong
-      title="展开节点导航"
-      @click="emit('toggle-node-nav')"
-    >
-      <span class="panel-tab-handle__text">导航</span>
     </n-button>
 
     <n-button
@@ -91,11 +71,6 @@ const visible = computed(
 
 .panel-tab-handle--task {
   top: 16px;
-  transform: none;
-}
-
-.panel-tab-handle--nav {
-  top: 112px;
   transform: none;
 }
 

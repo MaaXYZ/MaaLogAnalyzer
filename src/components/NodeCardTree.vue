@@ -8,6 +8,7 @@ import StatusIcon from './StatusIcon.vue'
 import { useNodeCardFlowSectionState } from './nodeCard/useNodeCardFlowSectionState'
 import { buildRecognitionItemKey } from './nodeCard/recognitionListKeys'
 import { resolveStatusButtonType } from './nodeCard/statusButtonType'
+import RecognitionRounds from './nodeCard/RecognitionRounds.vue'
 
 const props = defineProps<{
   node: NodeInfo
@@ -18,8 +19,8 @@ const props = defineProps<{
   defaultCollapseNestedActionNodes?: boolean
   isExpanded?: (attemptIndex: number) => boolean
   forceExpandRelatedWhileRunning?: boolean
-  fullyUnrecognizedRoundIndexes?: ReadonlySet<number>
-  isUnrecognizedRoundExpanded?: (roundIndex: number) => boolean
+  fullyUnrecognizedRoundIndexes: ReadonlySet<number>
+  selectedAttemptIndex?: number
   showTreeCollapseHint?: boolean
   isVscodeLaunchEmbed?: boolean
   bridgeRequestTaskDoc?: ((task: string) => Promise<string | null>) | null
@@ -32,7 +33,6 @@ const emit = defineEmits<{
   'toggle-recognition': []
   'toggle-action': []
   'toggle-nested': [attemptIndex: number]
-  'toggle-unrecognized-round': [roundIndex: number]
 }>()
 
 const TREE_INDENT_PX = 12
@@ -88,144 +88,128 @@ const waitFreezesShortLabel = getFlowItemShortLabel('wait_freezes')
       </n-text>
     </n-flex>
 
-    <ul v-if="isRecognitionExpanded && mergedRecognitionList.length > 0" class="tree-list">
-      <template
-        v-for="(item, index) in mergedRecognitionList"
-        :key="`tree-rec-${buildRecognitionItemKey(item, index)}`"
-      >
-        <li class="tree-item">
-          <n-text
-            v-if="
-              item.isRoundSeparator &&
-              !(item.roundIndex != null && fullyUnrecognizedRoundIndexes?.has(item.roundIndex))
-            "
-            depth="3"
-            class="tree-round-separator-text"
+    <recognition-rounds
+      v-show="isRecognitionExpanded"
+      :key="`${node.node_id}:${node.ts}`"
+      :items="mergedRecognitionList"
+      :fully-unrecognized-round-indexes="fullyUnrecognizedRoundIndexes"
+      :selected-attempt-index="selectedAttemptIndex"
+      :expanded="isRecognitionExpanded"
+    >
+      <template #default="{ items }">
+        <ul class="tree-list">
+          <template
+            v-for="(item, index) in items"
+            :key="`tree-rec-${buildRecognitionItemKey(item, index)}`"
           >
-            {{ item.name }}
-          </n-text>
-          <div v-else-if="item.isRoundSeparator" class="tree-round-separator-row">
-            <span
-              class="tree-round-separator-toggle-holder"
-              @click.stop="emit('toggle-unrecognized-round', item.roundIndex!)"
-              @mousedown.prevent
-            >
-              <span
-                class="tree-toggle"
-                :class="{
-                  'tree-toggle-collapsed': !isUnrecognizedRoundExpanded?.(item.roundIndex!),
-                }"
-              />
-            </span>
-            <n-text depth="3" class="tree-round-separator-text">{{ item.name }}</n-text>
-          </div>
-          <template v-else>
-            <n-flex class="tree-row-line" align="center" style="gap: 4px">
-              <span
-                v-if="item.attemptIndex != null && hasRecognitionNestedRows(item.attemptIndex)"
-                class="tree-toggle"
-                :class="{
-                  'tree-toggle-collapsed': !isRecognitionNestedExpanded(item.attemptIndex),
-                }"
-                @click.stop="emit('toggle-nested', item.attemptIndex)"
-                @mousedown.prevent
-              />
-              <span v-else class="tree-toggle-placeholder" />
-              <n-button
-                v-if="item.status === 'not-recognized'"
-                text
-                size="tiny"
-                type="default"
-                disabled
-                style="opacity: 0.5"
-              >
-                <template #icon>
-                  <status-icon status="not-recognized" />
-                </template>
-                {{ item.name }}
-              </n-button>
-              <task-doc-hover-popover
-                v-else
-                class="tree-flow-item-wrap"
-                :enabled="isVscodeLaunchEmbed === true"
-                :request-task-doc="bridgeRequestTaskDoc"
-                :task-name="item.attempt?.name ?? item.name"
-              >
+            <li class="tree-item">
+              <n-flex class="tree-row-line" align="center" style="gap: 4px">
+                <span
+                  v-if="item.attemptIndex != null && hasRecognitionNestedRows(item.attemptIndex)"
+                  class="tree-toggle"
+                  :class="{
+                    'tree-toggle-collapsed': !isRecognitionNestedExpanded(item.attemptIndex),
+                  }"
+                  @click.stop="emit('toggle-nested', item.attemptIndex)"
+                  @mousedown.prevent
+                />
+                <span v-else class="tree-toggle-placeholder" />
                 <n-button
+                  v-if="item.status === 'not-recognized'"
                   text
                   size="tiny"
-                  :type="resolveStatusButtonType(item.status)"
-                  @click="
-                    item.attemptIndex != null
-                      ? emit('select-recognition', node, item.attemptIndex)
-                      : undefined
-                  "
+                  type="default"
+                  disabled
+                  style="opacity: 0.5"
                 >
                   <template #icon>
-                    <status-icon :status="item.status" />
+                    <status-icon status="not-recognized" />
                   </template>
                   {{ item.name }}
                 </n-button>
-              </task-doc-hover-popover>
-            </n-flex>
-          </template>
-        </li>
+                <task-doc-hover-popover
+                  v-else
+                  class="tree-flow-item-wrap"
+                  :enabled="isVscodeLaunchEmbed === true"
+                  :request-task-doc="bridgeRequestTaskDoc"
+                  :task-name="item.attempt?.name ?? item.name"
+                >
+                  <n-button
+                    text
+                    size="tiny"
+                    :type="resolveStatusButtonType(item.status)"
+                    @click="
+                      item.attemptIndex != null
+                        ? emit('select-recognition', node, item.attemptIndex)
+                        : undefined
+                    "
+                  >
+                    <template #icon>
+                      <status-icon :status="item.status" />
+                    </template>
+                    {{ item.name }}
+                  </n-button>
+                </task-doc-hover-popover>
+              </n-flex>
+            </li>
 
-        <li
-          v-for="nested in item.attemptIndex != null &&
-          isRecognitionNestedExpanded(item.attemptIndex)
-            ? getRecognitionNestedRows(item.attemptIndex)
-            : []"
-          :key="`tree-rec-nested-${buildRecognitionItemKey(item, index)}-${nested.item.id}`"
-          class="tree-item"
-          :style="{ '--tree-item-offset': toTreeOffset(nested.depth) }"
-        >
-          <n-flex class="tree-row-line" align="center" style="gap: 4px">
-            <span
-              v-if="nested.hasChildren"
-              class="tree-toggle"
-              :class="{ 'tree-toggle-collapsed': !nested.expanded }"
-              :style="{ marginLeft: toTreeOffset(nested.depth) }"
-              @click.stop="toggleNestedRecognitionFlowItemExpand(nested.item.id)"
-              @mousedown.prevent
-            />
-            <span
-              v-else
-              class="tree-toggle-placeholder"
-              :style="{ marginLeft: toTreeOffset(nested.depth) }"
-            />
-            <task-doc-hover-popover
-              class="tree-flow-item-wrap"
-              :enabled="isVscodeLaunchEmbed === true"
-              :request-task-doc="bridgeRequestTaskDoc"
-              :task-name="nested.item.name"
+            <li
+              v-for="nested in item.attemptIndex != null &&
+              isRecognitionNestedExpanded(item.attemptIndex)
+                ? getRecognitionNestedRows(item.attemptIndex)
+                : []"
+              :key="`tree-rec-nested-${buildRecognitionItemKey(item, index)}-${nested.item.id}`"
+              class="tree-item"
+              :style="{ '--tree-item-offset': toTreeOffset(nested.depth) }"
             >
-              <n-button
-                text
-                size="tiny"
-                class="flow-item-button"
-                :type="getFlowItemButtonType(nested.item)"
-                @click="emit('select-flow-item', node, nested.item.id)"
-              >
-                <template #icon>
-                  <status-icon :status="nested.item.status" />
-                </template>
-                <template v-if="nested.item.type === 'wait_freezes'">
-                  {{ waitFreezesShortLabel }} · {{ nested.item.name
-                  }}{{ formatWaitFreezesMeta(nested.item) }}
-                </template>
-                <template v-else-if="nested.item.type === 'recognition_node'">
-                  {{ recognitionNodeShortLabel }} · {{ nested.item.name }}
-                </template>
-                <template v-else>
-                  {{ getFlowItemShortLabel(nested.item.type) }} · {{ nested.item.name }}
-                </template>
-              </n-button>
-            </task-doc-hover-popover>
-          </n-flex>
-        </li>
+              <n-flex class="tree-row-line" align="center" style="gap: 4px">
+                <span
+                  v-if="nested.hasChildren"
+                  class="tree-toggle"
+                  :class="{ 'tree-toggle-collapsed': !nested.expanded }"
+                  :style="{ marginLeft: toTreeOffset(nested.depth) }"
+                  @click.stop="toggleNestedRecognitionFlowItemExpand(nested.item.id)"
+                  @mousedown.prevent
+                />
+                <span
+                  v-else
+                  class="tree-toggle-placeholder"
+                  :style="{ marginLeft: toTreeOffset(nested.depth) }"
+                />
+                <task-doc-hover-popover
+                  class="tree-flow-item-wrap"
+                  :enabled="isVscodeLaunchEmbed === true"
+                  :request-task-doc="bridgeRequestTaskDoc"
+                  :task-name="nested.item.name"
+                >
+                  <n-button
+                    text
+                    size="tiny"
+                    class="flow-item-button"
+                    :type="getFlowItemButtonType(nested.item)"
+                    @click="emit('select-flow-item', node, nested.item.id)"
+                  >
+                    <template #icon>
+                      <status-icon :status="nested.item.status" />
+                    </template>
+                    <template v-if="nested.item.type === 'wait_freezes'">
+                      {{ waitFreezesShortLabel }} · {{ nested.item.name
+                      }}{{ formatWaitFreezesMeta(nested.item) }}
+                    </template>
+                    <template v-else-if="nested.item.type === 'recognition_node'">
+                      {{ recognitionNodeShortLabel }} · {{ nested.item.name }}
+                    </template>
+                    <template v-else>
+                      {{ getFlowItemShortLabel(nested.item.type) }} · {{ nested.item.name }}
+                    </template>
+                  </n-button>
+                </task-doc-hover-popover>
+              </n-flex>
+            </li>
+          </template>
+        </ul>
       </template>
-    </ul>
+    </recognition-rounds>
 
     <div v-if="hasActionSection" style="margin-top: 4px">
       <n-flex align="center" style="gap: 4px">
@@ -408,36 +392,6 @@ const waitFreezesShortLabel = getFlowItemShortLabel('wait_freezes')
   top: 12px;
   width: calc(12px + var(--tree-item-offset, 0px));
   border-bottom: 1px solid var(--n-border-color, rgba(255, 255, 255, 0.12));
-}
-
-.tree-round-separator-row {
-  position: relative;
-}
-
-.tree-round-separator-toggle-holder {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 1;
-}
-
-.tree-round-separator-row .tree-round-separator-text {
-  pointer-events: none;
-}
-
-.tree-round-separator-text {
-  display: block;
-  font-size: 12px;
-  text-align: center;
-  letter-spacing: 0.5px;
-  opacity: 0.9;
 }
 
 .flow-item-button {

@@ -17,16 +17,8 @@ export const useProcessRuntimeLayout = (props: ProcessViewControllerProps) => {
     showReloadControls: computed(() => props.showReloadControls),
   })
 
-  const {
-    taskListCollapsed,
-    taskListSize,
-    nodeNavCollapsed,
-    nodeNavSize,
-    toggleTaskList,
-    toggleNodeNav,
-  } = useProcessLayout({
+  const { taskListCollapsed, taskListSize, toggleTaskList } = useProcessLayout({
     detailViewCollapsed: computed(() => props.detailViewCollapsed),
-    displayMode: computed(() => settings.displayMode),
   })
 
   return {
@@ -38,9 +30,6 @@ export const useProcessRuntimeLayout = (props: ProcessViewControllerProps) => {
     showReloadControls,
     taskListCollapsed,
     taskListSize,
-    nodeNavCollapsed,
-    nodeNavSize,
     toggleTaskList,
-    toggleNodeNav,
   }
 }

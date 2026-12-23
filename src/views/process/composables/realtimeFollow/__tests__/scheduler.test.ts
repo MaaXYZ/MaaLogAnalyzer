@@ -22,7 +22,6 @@ describe('createFollowScheduler', () => {
     const activeTaskIndex = ref(0)
     const onSelectTask = vi.fn()
     const taskListPanel = { scrollToBottom: vi.fn() }
-    const nodeNavPanel = { scrollToBottom: vi.fn() }
     const scrollToLatestNodeBottom = vi.fn(async () => {})
     const scheduler = createFollowScheduler({
       tasks: ref([previousTask, latestTask]),
@@ -32,7 +31,6 @@ describe('createFollowScheduler', () => {
       activeTaskIndex,
       onSelectTask,
       taskListPanelRef: ref(taskListPanel),
-      nodeNavPanelRef: ref(nodeNavPanel),
       scrollToLatestNodeBottom,
     })
 
@@ -41,7 +39,6 @@ describe('createFollowScheduler', () => {
     expect(activeTaskIndex.value).toBe(1)
     expect(onSelectTask).toHaveBeenCalledWith(latestTask)
     expect(taskListPanel.scrollToBottom).toHaveBeenCalledOnce()
-    expect(nodeNavPanel.scrollToBottom).toHaveBeenCalledOnce()
     expect(scrollToLatestNodeBottom).toHaveBeenCalledOnce()
   })
 
@@ -57,7 +54,6 @@ describe('createFollowScheduler', () => {
       activeTaskIndex: ref(0),
       onSelectTask,
       taskListPanelRef: ref(null),
-      nodeNavPanelRef: ref(null),
       scrollToLatestNodeBottom: vi.fn(async () => {}),
     })
 

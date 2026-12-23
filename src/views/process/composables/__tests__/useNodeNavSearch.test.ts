@@ -1,5 +1,5 @@
-import { computed, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { computed, effectScope, ref } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
 import type { NodeInfo } from '../../../../types'
 import { useNodeNavSearch } from '../useNodeNavSearch'
 
@@ -23,6 +23,51 @@ const createNode = (params: {
 })
 
 describe('useNodeNavSearch', () => {
+  it('flushes pending searches without changing original execution indices', () => {
+    vi.useFakeTimers()
+    const scope = effectScope()
+    try {
+      const search = scope.run(() =>
+        useNodeNavSearch(
+          ref([
+            createNode({ nodeId: 1, name: 'A', taskId: 100 }),
+            createNode({ nodeId: 2, name: 'B', taskId: 100, nextList: ['MatchMe'] }),
+            createNode({ nodeId: 3, name: 'MatchMe', taskId: 100 }),
+          ]),
+          ref(100),
+        ),
+      )!
+      search.nodeNavSearchText.value = 'matchme'
+      expect(search.nodeNavItems.value).toHaveLength(3)
+      search.flushSearch()
+      expect(search.nodeNavItems.value.map((item) => item.originalIndex)).toEqual([1, 2])
+      expect(search.nodeNavItems.value[0].matchKinds).toContain('next-list')
+      search.nodeNavSearchText.value = ''
+      expect(search.nodeNavItems.value).toHaveLength(3)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      scope.stop()
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels a pending search when the timeline is unmounted', () => {
+    vi.useFakeTimers()
+    const scope = effectScope()
+    try {
+      const search = scope.run(() => useNodeNavSearch(ref([]), ref(null)))!
+      search.nodeNavSearchText.value = 'pending'
+      expect(vi.getTimerCount()).toBe(1)
+      scope.stop()
+      expect(vi.getTimerCount()).toBe(0)
+      vi.runAllTimers()
+      expect(search.normalizedNodeNavSearchText.value).toBe('')
+    } finally {
+      scope.stop()
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps original pipeline navigation mode by default', () => {
     const nodes = ref<NodeInfo[]>([
       createNode({ nodeId: 1, name: 'A', taskId: 100, nextList: ['B'] }),
@@ -100,10 +145,13 @@ describe('useNodeNavSearch', () => {
     const { nodeNavItems, setNodeNavMode } = useNodeNavSearch(nodes, rootTaskId)
     setNodeNavMode('next-list-hit')
 
-    // 旧实现把「next_list 命中的下一个节点名」当标题：与节点时间线错位一格，
-    // 未命中的项还被「未命中（识别超时）」顶替真名。现在标题 = 本次真正执行的节点名，
-    // 状态由 navStatus 驱动标签（见下一处断言），不再往名字里塞状态词。
     expect(nodeNavItems.value.map((item) => item.primaryText)).toEqual([
+      'B',
+      'CCBuyCard',
+      '未记录命中识别',
+      '未记录命中识别',
+    ])
+    expect(nodeNavItems.value.map((item) => item.node.name)).toEqual([
       'NodeHit',
       'NodeActionFailed',
       'NodeTimeout',
@@ -119,7 +167,7 @@ describe('useNodeNavSearch', () => {
     expect(nodeNavItems.value.map((item) => item.node.node_id)).toEqual([1, 4, 5, 2])
   })
 
-  it('labels the executed node instead of the jump-back target', () => {
+  it('labels the matched recognition without moving to the jump-back target node', () => {
     const nodes = ref<NodeInfo[]>([
       {
         ...createNode({ nodeId: 21, name: 'A', taskId: 100, nextList: [] }),
@@ -140,8 +188,75 @@ describe('useNodeNavSearch', () => {
     setNodeNavMode('next-list-hit')
 
     expect(nodeNavItems.value).toHaveLength(2)
-    // 旧期望是 'B'（跳转目标名）；标题已改为真实节点名，[JumpBack]/[Anchor] 前缀不再有机会泄漏到标题
-    expect(nodeNavItems.value[0]?.primaryText).toBe('A')
+    expect(nodeNavItems.value[0]?.primaryText).toBe('B')
+    expect(nodeNavItems.value[0]?.node).toBe(nodes.value[0])
+    expect(nodeNavItems.value[0]?.originalIndex).toBe(0)
+    expect(nodeNavItems.value[1]?.primaryText).toBe('未记录命中识别')
+  })
+
+  it('shows the successful recognition after misses while retaining the source step', () => {
+    const scope = effectScope()
+    try {
+      const nodes = ref<NodeInfo[]>([
+        createNode({ nodeId: 300001373, name: 'Previous', taskId: 200000006 }),
+        {
+          ...createNode({
+            nodeId: 300001374,
+            name: 'LucidscapeCombatStart',
+            taskId: 200000006,
+          }),
+          ts: '2026-03-04 03:58:21.248',
+          next_list: [
+            { name: 'LucidscapeFailed', anchor: false, jump_back: false },
+            { name: 'LucidscapeVictory', anchor: false, jump_back: false },
+            { name: 'Combating', anchor: false, jump_back: true },
+            { name: 'LucidscapeSkipWarning', anchor: false, jump_back: true },
+          ],
+          node_flow: [
+            {
+              id: 'recognition:400002956',
+              type: 'recognition',
+              name: 'LucidscapeFailed',
+              status: 'failed',
+              ts: '2026-03-04 03:58:21.255',
+            },
+            {
+              id: 'recognition:400002957',
+              type: 'recognition',
+              name: 'LucidscapeVictory',
+              status: 'failed',
+              ts: '2026-03-04 03:58:21.260',
+            },
+            {
+              id: 'recognition:400002958',
+              type: 'recognition',
+              name: 'Combating',
+              status: 'success',
+              ts: '2026-03-04 03:58:21.265',
+            },
+          ],
+        },
+      ])
+      const search = scope.run(() => useNodeNavSearch(nodes, ref(200000006)))!
+      search.setNodeNavMode('next-list-hit')
+      search.nodeNavSearchText.value = 'Combating'
+      search.flushSearch()
+
+      expect(search.nodeNavItems.value).toHaveLength(1)
+      const item = search.nodeNavItems.value[0]!
+      expect(item.primaryText).toBe('Combating')
+      expect(item.node).toBe(nodes.value[1])
+      expect(item.node.name).toBe('LucidscapeCombatStart')
+      expect(item.originalIndex).toBe(1)
+      expect(item.matchKinds).toContain('next-list')
+      expect(item.navStatus).toBe('success')
+
+      search.setNodeNavMode('pipeline')
+      expect(search.nodeNavItems.value[0]?.primaryText).toBe('LucidscapeCombatStart')
+      expect(search.nodeNavItems.value[0]?.originalIndex).toBe(1)
+    } finally {
+      scope.stop()
+    }
   })
 
   it('toggles failed-only filter for pipeline and recognition modes', () => {
@@ -210,17 +325,17 @@ describe('useNodeNavSearch', () => {
 
     setNodeNavMode('next-list-hit')
     expect(nodeNavItems.value.map((item) => item.primaryText)).toEqual([
-      'NodeActionFailed',
-      'NodeFailed',
+      'CCCombatEnd',
+      '未记录命中识别',
     ])
 
     toggleNodeNavFailedOnly()
     expect(nodeNavFailedOnly.value).toBe(false)
     expect(nodeNavItems.value.map((item) => item.primaryText)).toEqual([
-      'NodeHit',
-      'NodeActionFailed',
-      'NodeFailed',
-      'NodeRunning',
+      'CCBuyCard',
+      'CCCombatEnd',
+      '未记录命中识别',
+      '未记录命中识别',
     ])
   })
 
@@ -342,6 +457,8 @@ describe('useNodeNavSearch', () => {
     expect(nodeNavItems.value.map((item) => item.focusKind)).toEqual(['node', 'recognition'])
     expect(nodeNavItems.value.map((item) => item.focusDisplay)).toEqual(['log/toast', 'log'])
     expect(nodeNavItems.value[1]?.targetFlowItemId).toBe('reco.1')
+    expect(nodeNavItems.value.map((item) => item.originalIndex)).toEqual([0, 0])
+    expect(new Set(nodeNavItems.value.map((item) => item.navKey)).size).toBe(2)
 
     toggleNodeNavFailedOnly()
     expect(nodeNavItems.value.map((item) => item.primaryText)).toEqual(['FocusedReco'])

@@ -19,10 +19,12 @@ import type { NodeInfo } from '../../../types'
 import { describeSourceRef } from '../../../utils/sourceLabel'
 import SafePreviewImage from '../../../components/SafePreviewImage.vue'
 import RawJsonCollapseItem from './RawJsonCollapseItem.vue'
+import { formatExecutionDuration } from './detailRows'
 
 const props = defineProps<{
   selectedNode: NodeInfo | null
   nodeErrorImage: string | null
+  showInlineImages: boolean
   descriptionColumns: number
   statusType: 'default' | 'success' | 'warning' | 'error' | 'info' | 'primary'
   statusInfo: {
@@ -42,7 +44,6 @@ const props = defineProps<{
   copyToClipboard: (text: string) => void
   showOpenCropButton: boolean
   openErrorImageInCrop: () => void | Promise<void>
-  onSearchInSource?: (keyword: string, locate?: string) => void
 }>()
 
 const expandedNames = ref<string[]>([...props.rawJsonDefaultExpanded])
@@ -63,23 +64,16 @@ const nodeSource = computed(() => describeSourceRef(props.selectedNode?.source))
 <template>
   <n-card v-if="props.selectedNode">
     <template #header>
-      <n-flex align="center" justify="space-between" style="flex-wrap: nowrap">
-        <span>📍 节点详情</span>
-        <n-button
-          v-if="props.onSearchInSource"
-          size="tiny"
-          title="跳转到文本搜索，查看该节点的原始日志上下文"
-          @click.stop="props.onSearchInSource?.(props.selectedNode.name, props.selectedNode.ts)"
-        >
-          在原文中查看
-        </n-button>
-      </n-flex>
+      <span>节点详情</span>
+    </template>
+    <template #header-extra v-if="props.showOpenCropButton && props.nodeErrorImage">
+      <n-button size="small" @click.stop="props.openErrorImageInCrop">打开截图工具</n-button>
     </template>
     <n-descriptions :column="props.descriptionColumns" size="small" label-placement="left" bordered>
       <n-descriptions-item label="节点名称" :span="props.descriptionColumns">
-        <n-flex align="center" style="gap: 8px">
-          <span style="font-weight: 500; font-size: 15px">
-            {{ props.selectedNode.name }}
+        <n-flex class="detail-identity">
+          <span>
+            {{ props.selectedNode.name || '未记录' }}
           </span>
           <n-tag :type="props.statusType" size="small">
             <template #icon>
@@ -94,8 +88,8 @@ const nodeSource = computed(() => describeSourceRef(props.selectedNode?.source))
         {{ props.nodeExecutionTime }}
       </n-descriptions-item>
 
-      <n-descriptions-item label="节点 ID">
-        {{ props.selectedNode.node_id }}
+      <n-descriptions-item label="执行耗时">
+        {{ formatExecutionDuration(props.selectedNode) }}
       </n-descriptions-item>
 
       <n-descriptions-item label="来源" v-if="nodeSource">
@@ -108,39 +102,36 @@ const nodeSource = computed(() => describeSourceRef(props.selectedNode?.source))
           </n-text>
         </n-flex>
       </n-descriptions-item>
-
-      <n-descriptions-item
-        label="识别 ID"
-        v-if="props.selectedNode.node_details && props.selectedNode.node_details.reco_id != null"
-      >
-        {{ props.selectedNode.node_details.reco_id }}
-      </n-descriptions-item>
-
-      <n-descriptions-item
-        label="动作 ID"
-        v-if="props.selectedNode.node_details && props.selectedNode.node_details.action_id != null"
-      >
-        {{ props.selectedNode.node_details.action_id }}
-      </n-descriptions-item>
-
-      <n-descriptions-item label="是否完成" v-if="props.showNodeCompletedRow">
-        <n-tag :type="props.nodeCompletedValue ? 'success' : 'warning'" size="small">
-          {{ props.nodeCompletedValue ? '已完成' : '未完成' }}
-        </n-tag>
-      </n-descriptions-item>
     </n-descriptions>
 
-    <div v-if="props.nodeErrorImage" style="margin-top: 12px">
-      <n-flex align="center" justify="space-between" style="margin-bottom: 8px">
-        <n-text depth="3" style="font-size: 13px">节点截图</n-text>
-        <n-button
-          v-if="props.showOpenCropButton"
-          size="tiny"
-          @click.stop="props.openErrorImageInCrop"
+    <details class="detail-related" :key="props.selectedNode.node_id">
+      <summary>关联信息</summary>
+      <n-descriptions :column="1" size="small" label-placement="left" bordered>
+        <n-descriptions-item label="节点 ID">
+          {{ props.selectedNode.node_id ?? '未记录' }}
+        </n-descriptions-item>
+        <n-descriptions-item
+          label="识别 ID"
+          v-if="props.selectedNode.node_details?.reco_id != null"
         >
-          打开截图工具
-        </n-button>
-      </n-flex>
+          {{ props.selectedNode.node_details.reco_id }}
+        </n-descriptions-item>
+        <n-descriptions-item
+          label="动作 ID"
+          v-if="props.selectedNode.node_details?.action_id != null"
+        >
+          {{ props.selectedNode.node_details.action_id }}
+        </n-descriptions-item>
+        <n-descriptions-item label="是否完成" v-if="props.showNodeCompletedRow">
+          <n-tag :type="props.nodeCompletedValue ? 'success' : 'warning'" size="small">
+            {{ props.nodeCompletedValue ? '已完成' : '未完成' }}
+          </n-tag>
+        </n-descriptions-item>
+      </n-descriptions>
+    </details>
+
+    <div v-if="props.showInlineImages && props.nodeErrorImage" style="margin-top: 12px">
+      <n-text depth="3" style="font-size: 13px">节点截图</n-text>
       <safe-preview-image
         :src="props.resolveImageSrc(props.nodeErrorImage)"
         class="detail-preview-image"

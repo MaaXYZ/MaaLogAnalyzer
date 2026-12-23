@@ -1,5 +1,4 @@
 import { computed, type Ref } from 'vue'
-import { useNodeNavSearch } from '../useNodeNavSearch'
 import { useRealtimeFollow } from '../useRealtimeFollow'
 import type { ProcessViewControllerEmitters, ProcessViewControllerProps } from './types'
 
@@ -15,13 +14,11 @@ export const useProcessFollowNav = (options: UseProcessFollowNavOptions) => {
     activeTaskIndex,
     followLast,
     taskListPanelRef,
-    nodeNavPanelRef,
     virtualScroller,
     currentNodes,
     handleTabChange,
     toggleFollowLast,
     stopFollowOnScrollUp,
-    scrollToNode,
     safeScrollToItem,
   } = useRealtimeFollow({
     tasks: computed(() => options.props.tasks),
@@ -33,27 +30,8 @@ export const useProcessFollowNav = (options: UseProcessFollowNavOptions) => {
     onScrollDone: options.emitters.onScrollDone,
   })
 
-  const {
-    nodeNavSearchText,
-    normalizedNodeNavSearchText,
-    nodeNavFailedOnly,
-    nodeNavMode,
-    setNodeNavMode,
-    toggleNodeNavFailedOnly,
-    nodeNavItems,
-    nodeNavEmptyDescription,
-    nodeNavFailedCount,
-  } = useNodeNavSearch(
-    currentNodes,
-    computed(() => options.props.selectedTask?.task_id ?? null),
-  )
-
   const setTaskListPanelRef = (instance: unknown | null) => {
     taskListPanelRef.value = instance as { scrollToBottom: () => void } | null
-  }
-
-  const setNodeNavPanelRef = (instance: unknown | null) => {
-    nodeNavPanelRef.value = instance as { scrollToBottom: () => void } | null
   }
 
   return {
@@ -64,18 +42,7 @@ export const useProcessFollowNav = (options: UseProcessFollowNavOptions) => {
     handleTabChange,
     toggleFollowLast,
     stopFollowOnScrollUp,
-    scrollToNode,
     safeScrollToItem,
-    nodeNavSearchText,
-    normalizedNodeNavSearchText,
-    nodeNavFailedOnly,
-    nodeNavMode,
-    setNodeNavMode,
-    toggleNodeNavFailedOnly,
-    nodeNavItems,
-    nodeNavEmptyDescription,
-    nodeNavFailedCount,
     setTaskListPanelRef,
-    setNodeNavPanelRef,
   }
 }

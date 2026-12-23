@@ -7,12 +7,8 @@ interface UseDetailFlowDetailsOptions {
 
 const toFallbackRecognition = (source: any) => {
   if (!source) return null
-  const rawRecoId = source?.reco_details?.reco_id ?? source?.reco_id
-  const recoId = typeof rawRecoId === 'number' ? rawRecoId : Number(rawRecoId)
   return {
-    reco_id: Number.isFinite(recoId) ? recoId : 0,
-    algorithm: 'Unknown',
-    box: null,
+    reco_id: source.reco_id,
     detail: source.detail ?? {},
     name: source.name || '',
   }
@@ -48,12 +44,9 @@ export const useDetailFlowDetails = (options: UseDetailFlowDetailsOptions) => {
     if (!action) return null
     if (action.action_details) return action.action_details
     return {
-      action_id: action.action_id || action.node_id || 0,
-      action: 'Unknown',
-      box: [0, 0, 0, 0] as [number, number, number, number],
+      action_id: action.action_id,
       detail: {},
       name: action.name,
-      success: action.status === 'success',
       ts: action.ts,
       end_ts: action.end_ts,
     }
@@ -61,14 +54,7 @@ export const useDetailFlowDetails = (options: UseDetailFlowDetailsOptions) => {
 
   const hasAction = computed(() => !!currentActionDetails.value)
 
-  const currentActionStatus = computed(() => {
-    const action = currentActionItem.value
-    if (action) return action.status
-    if (currentActionDetails.value) {
-      return currentActionDetails.value.success ? 'success' : 'failed'
-    }
-    return null
-  })
+  const currentActionStatus = computed(() => currentActionItem.value?.status ?? null)
 
   return {
     currentRecognitionItem,

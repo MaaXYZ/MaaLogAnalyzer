@@ -92,18 +92,18 @@ export const useNodeNavSearch = (
   // Add debouncing to prevent UI freeze during typing for large logs (e.g. 50MB+)
   const debouncedNodeNavSearchText = ref('')
 
-  let searchTimeout: ReturnType<typeof setTimeout> | null = null
-  watch(nodeNavSearchText, (newVal) => {
-    if (searchTimeout) clearTimeout(searchTimeout)
-    // Avoid delay when clearing the search box
-    if (!newVal) {
-      debouncedNodeNavSearchText.value = newVal
-    } else {
-      searchTimeout = setTimeout(() => {
-        debouncedNodeNavSearchText.value = newVal
-      }, 300)
-    }
-  })
+  const flushSearch = () => {
+    debouncedNodeNavSearchText.value = nodeNavSearchText.value
+  }
+  watch(
+    nodeNavSearchText,
+    (value, _, onCleanup) => {
+      if (!value) return flushSearch()
+      const timer = setTimeout(flushSearch, 300)
+      onCleanup(() => clearTimeout(timer))
+    },
+    { flush: 'sync' },
+  )
 
   const normalizedNodeNavSearchText = computed(() =>
     normalizeSearchText(debouncedNodeNavSearchText.value),
@@ -138,10 +138,8 @@ export const useNodeNavSearch = (
       navKey: `recognition:${timelineIndex}:${item.originalIndex}`,
       node: item.nodeInfo,
       originalIndex: item.originalIndex,
-      // 标题用本节点真实名字，与节点时间线/详情逐项对齐；时间线的 navName 只作兜底
-      // （旧实现直接把 navName 当标题 = 显示下一个节点名，整体错位一格，见流程图执行顺序）
-      primaryText: item.nodeInfo.name || item.navName,
-      primaryMatchKind: 'node',
+      primaryText: item.matchedRecognitionName ?? '未记录命中识别',
+      primaryMatchKind: 'next-list',
       navStatus: resolveTimelineNavStatus(item.navStatus, item.nodeInfo),
     }))
   })
@@ -288,8 +286,8 @@ export const useNodeNavSearch = (
     if (nodeNavMode.value === 'focus' && focusEntries.value.length === 0) return '暂无 Focus 配置'
     if (normalizedNodeNavSearchText.value) return '未找到匹配节点'
     if (nodeNavFailedOnly.value) {
-      if (nodeNavMode.value === 'pipeline') return '暂无失败节点'
-      if (nodeNavMode.value === 'focus') return '暂无失败 Focus'
+      if (nodeNavMode.value === 'pipeline') return '暂无异常节点'
+      if (nodeNavMode.value === 'focus') return '暂无异常 Focus'
       return '暂无异常状态节点'
     }
     return '暂无节点数据'
@@ -301,6 +299,7 @@ export const useNodeNavSearch = (
 
   return {
     nodeNavSearchText,
+    flushSearch,
     normalizedNodeNavSearchText,
     nodeNavFailedOnly,
     nodeNavMode,

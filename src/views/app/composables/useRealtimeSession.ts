@@ -23,7 +23,6 @@ export const useRealtimeSession = (options: UseRealtimeSessionOptions) => {
       appendRealtimeLines: options.appendRealtimeLines,
       getTasksSnapshot: options.getTasksSnapshot,
       applyParsedTasks: options.applyParsedTasks,
-      syncRealtimeLoadedTarget: options.syncRealtimeLoadedTarget,
     })
   const requestRealtimeSnapshot = createRealtimeSnapshotRequester({
     getBridge: options.getBridge,
@@ -44,7 +43,6 @@ export const useRealtimeSession = (options: UseRealtimeSessionOptions) => {
   } = createRealtimeSessionLifecycle({
     asRecord: options.asRecord,
     toFiniteNumber: options.toFiniteNumber,
-    shouldMaintainRealtimeTextTargets: options.shouldMaintainRealtimeTextTargets,
     realtimeSession,
     realtimeStreaming,
     realtimeSnapshotRequestedFromSeq,
@@ -53,7 +51,6 @@ export const useRealtimeSession = (options: UseRealtimeSessionOptions) => {
     clearUnknownMessages,
     onSessionReset: options.onSessionReset,
     onRealtimeStartReset: options.onRealtimeStartReset,
-    syncRealtimeLoadedTarget: options.syncRealtimeLoadedTarget,
     clearRealtimeParseTimer,
     resetParseState,
     scheduleRealtimeParse,
@@ -95,7 +92,6 @@ export const useRealtimeSession = (options: UseRealtimeSessionOptions) => {
       session,
       events,
       mode,
-      shouldMaintainRealtimeTextTargets: options.shouldMaintainRealtimeTextTargets,
       toSyntheticEventLine,
       requestRealtimeSnapshot,
     })

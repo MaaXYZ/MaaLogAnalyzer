@@ -1,14 +1,13 @@
 import type { LogParser } from '@windsland52/maa-log-parser'
 import type { NodeInfo, TaskInfo } from '../../../types'
-import type { LoadedTextFile } from '../../process/utils/fileLoadingHelpers'
 import type { PrimaryLogFile, PrimaryLogSelectionOption } from '../../../utils/logFileDiscovery'
 import type { BridgeOpenCropRequest } from '../composables/useBridgeTaskActions'
+import type { BridgeRecognitionImageState } from '../utils/bridgeImageParsing'
 
-export interface LoadedSearchTarget {
-  id: string
-  label: string
-  fileName: string
-  content: string
+export interface BridgeRecognitionFrameCache {
+  get: (taskId: number, recoId: number) => BridgeRecognitionImageState | null
+  prefetch: (taskId: number, recoId: number) => Promise<void>
+  available: () => boolean
 }
 
 export type UploadFileHandler = (
@@ -22,7 +21,6 @@ export type UploadContentHandler = (
   errorImages?: Map<string, string>,
   visionImages?: Map<string, string>,
   waitFreezesImages?: Map<string, string>,
-  textFiles?: LoadedTextFile[],
   primaryLogFiles?: PrimaryLogFile[],
 ) => void | Promise<void>
 
@@ -77,6 +75,7 @@ export interface DetailViewForwardProps {
     raw: number | null
     draws: number[]
   } | null
+  bridgeRecognitionFrameCache?: BridgeRecognitionFrameCache
   bridgeRecognitionLoading: boolean
   bridgeRecognitionError: string | null
   isVscodeLaunchEmbed: boolean
@@ -84,22 +83,4 @@ export interface DetailViewForwardProps {
   bridgeNodeDefinitionLoading: boolean
   bridgeNodeDefinitionError: string | null
   bridgeOpenCrop: ((request: BridgeOpenCropRequest) => Promise<void>) | null
-  onSearchInSource?: (keyword: string, locate?: string) => void
-}
-
-export interface PendingTextSearchRequest {
-  keyword: string
-  locate?: string
-}
-
-export interface TextSearchViewForwardProps {
-  isDark: boolean
-  loadedTargets: LoadedSearchTarget[]
-  loadedDefaultTargetId: string
-  hasDeferredLoadedTargets: boolean
-  ensureLoadedTargets: (() => Promise<void>) | undefined
-  ensureTargetContentLoaded?: (targetId: string) => Promise<void>
-  findTargetContainingLocate?: (locate: string) => Promise<string | null>
-  pendingSearchRequest?: PendingTextSearchRequest | null
-  onConsumePendingSearch?: () => void
 }

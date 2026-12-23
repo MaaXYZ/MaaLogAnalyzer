@@ -85,6 +85,20 @@ describe('shouldRunHotkey', () => {
     )
   })
 
+  it.each(['ArrowLeft', 'ArrowRight', 'Home', 'End'])(
+    'keeps %s available to text fields, native selectors and overlays',
+    (key) => {
+      for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) {
+        expect(shouldRunHotkey({ target: { tagName, closest: () => null } }, { key })).toBe(false)
+      }
+      expect(shouldRunHotkey({ target: overlay }, { key })).toBe(false)
+      expect(shouldRunHotkey({ target: page }, { key })).toBe(true)
+      expect(matchesHotkey({ key, ctrlKey: true }, { key })).toBe(false)
+      expect(matchesHotkey({ key, shiftKey: true }, { key })).toBe(false)
+      expect(matchesHotkey({ key, altKey: true }, { key })).toBe(false)
+    },
+  )
+
   it('lets allowInEditable bindings through inputs but still yields to overlays', () => {
     expect(shouldRunHotkey({ target: input }, { key: 'Escape', allowInEditable: true })).toBe(true)
     expect(shouldRunHotkey({ target: overlay }, { key: 'Escape', allowInEditable: true })).toBe(

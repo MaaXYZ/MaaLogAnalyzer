@@ -4,7 +4,6 @@ import type { RealtimeSessionState } from './types'
 interface CreateRealtimeSessionLifecycleOptions {
   asRecord: (value: unknown) => Record<string, unknown> | null
   toFiniteNumber: (value: unknown, fallback: number) => number
-  shouldMaintainRealtimeTextTargets: boolean
   realtimeSession: Ref<RealtimeSessionState | null>
   realtimeStreaming: Ref<boolean>
   realtimeSnapshotRequestedFromSeq: Ref<number | null>
@@ -13,7 +12,6 @@ interface CreateRealtimeSessionLifecycleOptions {
   clearUnknownMessages: () => void
   onSessionReset: () => void
   onRealtimeStartReset: () => void
-  syncRealtimeLoadedTarget: (session: RealtimeSessionState) => void
   clearRealtimeParseTimer: () => void
   resetParseState: () => void
   scheduleRealtimeParse: () => void
@@ -51,13 +49,11 @@ export const createRealtimeSessionLifecycle = (options: CreateRealtimeSessionLif
       sessionId,
       startedAt: options.toFiniteNumber(payload.startedAt, Date.now()),
       lastSeq: 0,
-      lines: options.shouldMaintainRealtimeTextTargets ? [] : undefined,
       pendingLines: [],
     }
     options.realtimeStreaming.value = true
 
     options.onRealtimeStartReset()
-    options.syncRealtimeLoadedTarget(options.realtimeSession.value)
   }
 
   const handleRealtimeEnd = (params: unknown) => {

@@ -1,6 +1,5 @@
 import type { TaskInfo, NodeInfo } from '../../../../types'
 import type { LogParser } from '@windsland52/maa-log-parser'
-import type { LoadedTextFile } from '../../utils/fileLoadingHelpers'
 import type { PrimaryLogFile, PrimaryLogSelectionOption } from '../../../../utils/logFileDiscovery'
 
 export type ProcessViewControllerProps = Readonly<{
@@ -30,7 +29,6 @@ export interface ProcessViewControllerEmitters {
     errorImages?: Map<string, string>,
     visionImages?: Map<string, string>,
     waitFreezesImages?: Map<string, string>,
-    textFiles?: LoadedTextFile[],
     primaryLogFiles?: PrimaryLogFile[],
   ) => void
   onSelectNode: (node: NodeInfo) => void

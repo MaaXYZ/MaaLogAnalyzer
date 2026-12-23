@@ -16,10 +16,13 @@ export const useBridgeRuntime = (options: UseBridgeRuntimeOptions) => {
     toBridgeTaskDocCacheKey,
     clearBridgeImageCache,
     clearBridgeTaskDocCache,
+    clearBridgeRecognitionFrameCache,
     getBridgeImageFromCache,
     getBridgeTaskDocFromCache,
+    getBridgeRecognitionFrame,
     saveBridgeImageToCache,
     saveBridgeTaskDocToCache,
+    saveBridgeRecognitionFrame,
   } = useBridgeCaches()
 
   const {
@@ -29,13 +32,13 @@ export const useBridgeRuntime = (options: UseBridgeRuntimeOptions) => {
     realtimeParseFailed,
     stopRealtimeSession,
     cleanupRealtimeSession,
-    isRealtimeContext,
   } = useBridgeRuntimeCore({
     runtime: options,
     onSessionResetBefore: () => {
       clearBridgeNodeDefinitionStateProxy()
       clearBridgeImageCache()
       clearBridgeTaskDocCache()
+      clearBridgeRecognitionFrameCache()
     },
   })
 
@@ -58,8 +61,10 @@ export const useBridgeRuntime = (options: UseBridgeRuntimeOptions) => {
     invalidateBridgeRecognitionLoad,
     clearBridgeRecognitionState,
     loadBridgeRecognitionImages,
+    prefetchBridgeRecognitionFrame,
   } = useBridgeRecognition({
     getBridge,
+    getSessionId: () => realtimeSession.value?.sessionId,
     getSelectedRecognitionTarget,
     toPositiveInteger: options.toPositiveInteger,
     asRecord: options.asRecord,
@@ -67,7 +72,15 @@ export const useBridgeRuntime = (options: UseBridgeRuntimeOptions) => {
     toBridgeImageCacheKey,
     getBridgeImageFromCache,
     saveBridgeImageToCache,
+    getBridgeRecognitionFrame,
+    saveBridgeRecognitionFrame,
   })
+
+  const bridgeRecognitionFrameCache = {
+    get: getBridgeRecognitionFrame,
+    prefetch: prefetchBridgeRecognitionFrame,
+    available: () => getBridge()?.enabled === true && !!realtimeSession.value?.sessionId,
+  }
 
   const { getBridgeSessionId, queryBridgeNode } = useBridgeNodeQuery({
     isVscodeLaunchEmbed: options.isVscodeLaunchEmbed,
@@ -120,11 +133,11 @@ export const useBridgeRuntime = (options: UseBridgeRuntimeOptions) => {
     cleanupRealtimeSession,
     realtimeStreaming,
     realtimeParseFailed,
-    isRealtimeContext,
     bridgeRecognitionImages,
     bridgeRecognitionImageRefs,
     bridgeRecognitionLoading,
     bridgeRecognitionError,
+    bridgeRecognitionFrameCache,
     invalidateBridgeRecognitionLoad,
     clearBridgeRecognitionState,
     bridgeNodeDefinition,
@@ -137,5 +150,6 @@ export const useBridgeRuntime = (options: UseBridgeRuntimeOptions) => {
     bridgeOpenCrop,
     clearBridgeImageCache,
     clearBridgeTaskDocCache,
+    clearBridgeRecognitionFrameCache,
   }
 }

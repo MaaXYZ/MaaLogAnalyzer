@@ -50,3 +50,27 @@ export function extractTime(timestamp: string): string {
   const match = timestamp.match(/(\d{2}:\d{2}:\d{2})/)
   return match ? match[1] : ''
 }
+
+// 时间戳来源不统一（`2026-02-08 22:59:06.123` / `22:59:06.123` / ISO），
+// 先试 Date.parse，失败再退回到「时分秒.毫秒」自行折算；
+// 跨天或解析失败一律当作「算不出时长」而不是给出负数。
+export const parseTimestamp = (ts?: string): number | null => {
+  if (!ts) return null
+  const direct = Date.parse(ts.includes('T') ? ts : ts.replace(' ', 'T'))
+  if (Number.isFinite(direct)) return direct
+  const match = ts.match(/(\d{2}):(\d{2}):(\d{2})(?:[.,](\d{1,3}))?/)
+  if (!match) return null
+  const [, hh, mm, ss, ms] = match
+  return (
+    (Number(hh) * 3600 + Number(mm) * 60 + Number(ss)) * 1000 + (ms ? Number(ms.padEnd(3, '0')) : 0)
+  )
+}
+
+export const nodeDuration = (node: { ts: string; end_ts?: string }): number | null => {
+  const start = parseTimestamp(node.ts)
+  const end = parseTimestamp(node.end_ts)
+  if (start == null || end == null) return null
+  const delta = end - start
+  if (!Number.isFinite(delta) || delta < 0 || delta > 3_600_000) return null
+  return delta
+}

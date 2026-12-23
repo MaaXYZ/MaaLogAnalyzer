@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { computed, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import type { LogParser } from '@windsland52/maa-log-parser'
-import type { TaskInfo } from '../../../types'
+import type { NodeInfo, TaskInfo } from '../../../types'
 import { useMainContentBindings } from './useMainContentBindings'
 
 describe('useMainContentBindings realtime status', () => {
-  it('uses active streaming state instead of retained realtime context', () => {
+  it('forwards streaming state and pauses live follow when inspecting a flow item', () => {
     const realtimeStreaming = ref(false)
     const realtimeParseFailed = ref(false)
     const bindings = useMainContentBindings({
@@ -34,17 +34,7 @@ describe('useMainContentBindings realtime status', () => {
       bridgeNodeDefinitionLoading: ref(false),
       bridgeNodeDefinitionError: ref(null),
       bridgeOpenCrop: null,
-      isDark: computed(() => false),
-      textSearchLoadedTargets: ref([]),
-      textSearchLoadedDefaultTargetId: ref('realtime:finished-session'),
-      hasDeferredTextSearchTargets: ref(false),
-      ensureTextSearchTargetsHydrated: undefined,
       handleSelectTask: vi.fn(),
-      handleSearchNodeInSource: vi.fn(),
-      pendingTextSearchRequest: ref(null),
-      consumeTextSearchRequest: vi.fn(),
-      ensureDeferredTargetContent: vi.fn(),
-      findDeferredTargetWithContent: vi.fn(),
       handleFileUpload: vi.fn(),
       handleContentUpload: vi.fn(),
       handleSelectNode: vi.fn(),
@@ -58,11 +48,18 @@ describe('useMainContentBindings realtime status', () => {
 
     expect(bindings.processViewMobileProps.value.isRealtimeStreaming).toBe(false)
     expect(bindings.processViewMobileProps.value.realtimeParseFailed).toBe(false)
-    expect(bindings.detailViewProps.value.onSearchInSource).toBeUndefined()
+
+    const node = { node_id: 1 } as NodeInfo
+    bindings.processViewEventHandlers['select-flow-item'](node, 'recognition.1')
+    expect(bindings.processViewMobileProps.value.followLast).toBe(true)
 
     realtimeStreaming.value = true
     realtimeParseFailed.value = true
     expect(bindings.processViewMobileProps.value.isRealtimeStreaming).toBe(true)
     expect(bindings.processViewMobileProps.value.realtimeParseFailed).toBe(true)
+    bindings.processViewEventHandlers['select-node'](node)
+    expect(bindings.processViewDesktopProps.value.followLast).toBe(true)
+    bindings.processViewEventHandlers['select-flow-item'](node, 'recognition.1')
+    expect(bindings.processViewDesktopProps.value.followLast).toBe(false)
   })
 })

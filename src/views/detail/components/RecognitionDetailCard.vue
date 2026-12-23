@@ -15,11 +15,17 @@ import {
 import type { UnifiedFlowItem } from '../../../types'
 import SafePreviewImage from '../../../components/SafePreviewImage.vue'
 import RawJsonCollapseItem from './RawJsonCollapseItem.vue'
-import { buildRecognitionDetailRows, formatDetailValue } from './detailRows'
+import {
+  buildRecognitionDetailRows,
+  formatDetailValue,
+  formatExecutionDuration,
+  getRecognitionState,
+} from './detailRows'
 
 const props = defineProps<{
   currentRecognition: any
   currentAttempt: UnifiedFlowItem | null
+  showInlineImages: boolean
   descriptionColumns: number
   recognitionExecutionTime: string
   isVscodeLaunchEmbed: boolean
@@ -38,7 +44,6 @@ const props = defineProps<{
   formatJson: (obj: any) => string
   copyToClipboard: (text: string) => void
   openRecognitionInCrop: () => void | Promise<void>
-  onSearchInSource?: (keyword: string, locate?: string) => void
 }>()
 
 const expandedNames = ref<string[]>([...props.rawJsonDefaultExpanded])
@@ -53,56 +58,51 @@ const recognitionDetailRows = computed(() =>
   buildRecognitionDetailRows(props.currentRecognition, props.descriptionColumns),
 )
 
-const getRecognitionHitTagType = (value: unknown) => (value === '命中' ? 'success' : 'error')
-
-const handleSearchInSource = () => {
-  const keyword = props.currentAttempt?.name || props.currentRecognition?.name
-  if (!keyword) return
-  props.onSearchInSource?.(keyword, props.currentAttempt?.ts)
-}
+const recognitionState = computed(() =>
+  getRecognitionState(props.currentRecognition, props.currentAttempt?.status),
+)
 </script>
 
 <template>
   <n-card>
-    <template #header> 🔍 识别详情 </template>
+    <template #header>识别详情</template>
     <template #header-extra>
-      <n-flex align="center" style="gap: 6px">
-        <n-button
-          v-if="props.onSearchInSource"
-          size="tiny"
-          title="跳转到文本搜索，查看该识别项的原始日志上下文"
-          @click.stop="handleSearchInSource"
-        >
-          在原文中查看
-        </n-button>
-        <n-button
-          v-if="props.showOpenCropButton"
-          size="tiny"
-          :disabled="!props.openCropImageAvailable"
-          @click.stop="props.openRecognitionInCrop"
-        >
-          打开截图工具
-        </n-button>
-      </n-flex>
+      <n-button
+        v-if="props.showOpenCropButton"
+        size="tiny"
+        :disabled="!props.openCropImageAvailable"
+        @click.stop="props.openRecognitionInCrop"
+      >
+        打开截图工具
+      </n-button>
     </template>
 
     <n-descriptions :column="props.descriptionColumns" size="small" label-placement="left" bordered>
-      <n-descriptions-item label="识别 ID">
-        {{ props.currentRecognition?.reco_id }}
+      <n-descriptions-item label="识别名称">
+        <div class="detail-identity">
+          <span>{{ props.currentRecognition?.name || '未记录' }}</span>
+          <n-tag
+            :type="
+              recognitionState === '命中'
+                ? 'success'
+                : recognitionState === '识别中'
+                  ? 'warning'
+                  : 'default'
+            "
+            size="small"
+          >
+            {{ recognitionState }}
+          </n-tag>
+        </div>
       </n-descriptions-item>
-
       <n-descriptions-item label="识别算法">
-        <n-tag size="small" type="info">
-          {{ props.currentRecognition?.algorithm || 'Unknown' }}
-        </n-tag>
+        {{ props.currentRecognition?.algorithm || '未记录' }}
       </n-descriptions-item>
-
-      <n-descriptions-item label="节点名称">
-        {{ props.currentRecognition?.name }}
-      </n-descriptions-item>
-
       <n-descriptions-item label="执行时间">
         {{ props.recognitionExecutionTime }}
+      </n-descriptions-item>
+      <n-descriptions-item label="执行耗时">
+        {{ formatExecutionDuration(props.currentAttempt) }}
       </n-descriptions-item>
 
       <n-descriptions-item label="识别位置" v-if="props.currentRecognition?.box">
@@ -115,18 +115,20 @@ const handleSearchInSource = () => {
         :label="row.label"
         :span="row.span"
       >
-        <n-tag
-          v-if="row.label === '命中状态'"
-          :type="getRecognitionHitTagType(row.value)"
-          size="small"
-        >
-          {{ formatDetailValue(row.value) }}
-        </n-tag>
-        <n-text v-else code class="detail-value">
+        <n-text class="detail-value">
           {{ formatDetailValue(row.value) }}
         </n-text>
       </n-descriptions-item>
     </n-descriptions>
+
+    <details class="detail-related" :key="props.currentAttempt?.id">
+      <summary>关联信息</summary>
+      <n-descriptions :column="1" size="small" label-placement="left" bordered>
+        <n-descriptions-item label="识别 ID">
+          {{ props.currentRecognition?.reco_id ?? '未记录' }}
+        </n-descriptions-item>
+      </n-descriptions>
+    </details>
 
     <div v-if="props.bridgeRecognitionLoading" style="margin-top: 12px">
       <n-text depth="3" style="font-size: 13px">正在加载高清截图...</n-text>
@@ -137,10 +139,11 @@ const handleSearchInSource = () => {
 
     <n-tabs
       v-if="
-        props.bridgeRecognitionRawImage ||
-        props.currentAttempt?.vision_image ||
-        props.bridgeRecognitionDrawImages.length > 0 ||
-        props.currentAttempt?.error_image
+        props.showInlineImages &&
+        (props.bridgeRecognitionRawImage ||
+          props.currentAttempt?.vision_image ||
+          props.bridgeRecognitionDrawImages.length > 0 ||
+          props.currentAttempt?.error_image)
       "
       type="line"
       size="small"

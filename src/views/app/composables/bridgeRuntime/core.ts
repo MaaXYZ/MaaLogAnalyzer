@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted } from 'vue'
 import type { TaskInfo } from '../../../../types'
 import { useBridge, type BridgeController } from '../../../../composables/useBridge'
 import { useRealtimeSession } from '../useRealtimeSession'
@@ -88,7 +88,6 @@ export const useBridgeRuntimeCore = (options: UseBridgeRuntimeCoreOptions) => {
     cleanupRealtimeSession,
   } = useRealtimeSession({
     getBridge: () => bridge,
-    shouldMaintainRealtimeTextTargets: options.runtime.shouldMaintainRealtimeTextTargets,
     parseIntervalMs: options.runtime.parseIntervalMs,
     snapshotTimeoutMs: options.runtime.snapshotTimeoutMs,
     snapshotMaxBatchSize: options.runtime.snapshotMaxBatchSize,
@@ -99,21 +98,10 @@ export const useBridgeRuntimeCore = (options: UseBridgeRuntimeCoreOptions) => {
     applyParsedTasks: (nextTasks, preserveSelection) => {
       options.runtime.applyParsedTasks(nextTasks as TaskInfo[], preserveSelection)
     },
-    syncRealtimeLoadedTarget: options.runtime.syncRealtimeLoadedTarget,
-    onSessionReset: () => {
-      options.onSessionResetBefore()
-      options.runtime.onSessionReset()
-    },
+    onSessionReset: options.onSessionResetBefore,
     onRealtimeStartReset: () => {
       options.runtime.onRealtimeStartReset()
     },
-  })
-
-  const isRealtimeContext = computed(() => {
-    return (
-      realtimeSession.value !== null ||
-      options.runtime.textSearchLoadedDefaultTargetId.value.startsWith('realtime:')
-    )
   })
 
   const { handleJsonRpcMethod } = useBridgeRpcHandler({
@@ -157,6 +145,5 @@ export const useBridgeRuntimeCore = (options: UseBridgeRuntimeCoreOptions) => {
     realtimeParseFailed,
     stopRealtimeSession,
     cleanupRealtimeSession,
-    isRealtimeContext,
   }
 }

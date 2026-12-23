@@ -7,7 +7,6 @@ interface CreateRealtimeParseSchedulerOptions {
   appendRealtimeLines: (lines: string[]) => void
   getTasksSnapshot: () => unknown[]
   applyParsedTasks: (tasks: unknown[], preserveSelection: boolean) => void
-  syncRealtimeLoadedTarget: (session: RealtimeSessionState) => void
 }
 
 const MAX_REALTIME_PARSE_RETRIES = 3
@@ -42,7 +41,6 @@ export const createRealtimeParseScheduler = (options: CreateRealtimeParseSchedul
 
       const parsedTasks = options.getTasksSnapshot()
       options.applyParsedTasks(parsedTasks, true)
-      options.syncRealtimeLoadedTarget(session)
       realtimeParseFailed.value = false
       realtimeParseRetryCount = 0
     } catch (error) {

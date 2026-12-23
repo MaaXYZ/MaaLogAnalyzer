@@ -1,33 +1,26 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { visualTaskKey } from '../composables/useExecutionTrack'
 import { NCard, NFlex, NText, NSplit } from 'naive-ui'
 import ProcessPanelRail from './ProcessPanelRail.vue'
 
 const props = defineProps<{
   taskListCollapsed: boolean
-  nodeNavCollapsed: boolean
   detailViewCollapsed: boolean
   showDetailButton: boolean
   taskListSize: number
-  nodeNavSize: number
 }>()
 
 const emit = defineEmits<{
   'update:task-list-size': [value: number]
-  'update:node-nav-size': [value: number]
   'toggle-task-list': []
-  'toggle-node-nav': []
   'expand-detail': []
 }>()
 
+const visualTask = inject(visualTaskKey, null)
 const taskListSizeModel = computed({
   get: () => props.taskListSize,
   set: (value: number) => emit('update:task-list-size', value),
-})
-
-const nodeNavSizeModel = computed({
-  get: () => props.nodeNavSize,
-  set: (value: number) => emit('update:node-nav-size', value),
 })
 </script>
 
@@ -35,11 +28,9 @@ const nodeNavSizeModel = computed({
   <div class="analysis-layout-shell">
     <process-panel-rail
       :task-list-collapsed="taskListCollapsed"
-      :node-nav-collapsed="nodeNavCollapsed"
       :detail-view-collapsed="detailViewCollapsed"
       :show-detail-button="showDetailButton"
       @toggle-task-list="emit('toggle-task-list')"
-      @toggle-node-nav="emit('toggle-node-nav')"
       @expand-detail="emit('expand-detail')"
     />
 
@@ -52,7 +43,9 @@ const nodeNavSizeModel = computed({
       style="flex: 1; min-height: 0; overflow: visible"
     >
       <template #1>
-        <slot name="task-list" />
+        <div v-show="!taskListCollapsed" class="navigation-stack" style="height: 100%">
+          <slot name="task-list" />
+        </div>
       </template>
 
       <template #2>
@@ -70,27 +63,13 @@ const nodeNavSizeModel = computed({
         >
           <template #header>
             <n-flex align="center" justify="space-between" style="padding-right: 16px">
-              <n-text style="font-size: 14px; font-weight: 500">节点时间线</n-text>
+              <n-text style="font-size: 14px; font-weight: 500">{{
+                visualTask ? '执行画面' : '节点时间线'
+              }}</n-text>
               <slot name="timeline-toolbar" />
             </n-flex>
           </template>
-
-          <n-split
-            class="analysis-node-split"
-            direction="horizontal"
-            v-model:size="nodeNavSizeModel"
-            :min="0"
-            :max="0.4"
-            style="height: 100%; overflow: visible"
-          >
-            <template #1>
-              <slot name="node-nav" />
-            </template>
-
-            <template #2>
-              <slot name="timeline-list" />
-            </template>
-          </n-split>
+          <slot name="timeline-list" />
         </n-card>
       </template>
     </n-split>
@@ -105,8 +84,7 @@ const nodeNavSizeModel = computed({
   overflow: visible;
 }
 
-:deep(.analysis-main-split .n-split-pane),
-:deep(.analysis-node-split .n-split-pane) {
+:deep(.analysis-main-split .n-split-pane) {
   overflow: visible;
 }
 </style>

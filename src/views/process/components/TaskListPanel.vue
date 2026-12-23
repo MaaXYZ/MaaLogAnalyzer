@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
+import { visualTaskKey } from '../composables/useExecutionTrack'
 import { NCard, NFlex, NText, NButton, NIcon, NScrollbar, NList, NListItem, NTag } from 'naive-ui'
 import {
   CheckCircleOutlined,
@@ -113,9 +114,10 @@ const handleWheel = (event: WheelEvent) => {
 
 // 键盘切换任务（[ / ]）或“失败于 X”跳转后，把当前任务卡带进视野；已经可见就不动。
 // 延迟到下一帧执行：先让选中态与时间线/详情的更新呈现出来，跟随滚动不占关键帧。
+const visualTask = inject(visualTaskKey, null)
 watch(
-  () => props.activeTaskIndex,
-  async (index) => {
+  [() => props.activeTaskIndex, () => visualTask?.value],
+  async ([index]) => {
     await nextTick()
     requestAnimationFrame(() => {
       const root = taskListContentRef.value
@@ -127,7 +129,7 @@ watch(
       row?.scrollIntoView({ block: 'nearest' })
     })
   },
-  { flush: 'post' },
+  { flush: 'post', immediate: true },
 )
 
 defineExpose({
@@ -276,14 +278,10 @@ defineExpose({
 </template>
 
 <style scoped>
-/* 选中态用主色浅底 + 左侧色条。
-   不要用满铺的主色：卡片内的状态文字（success 类型）用的就是同一个主色，
-   满铺后文字与底色同色，深色主题下会完全看不见。 */
 .n-list .task-list-item-selected,
 .n-list .task-list-item-selected:hover {
-  background-color: rgba(128, 128, 128, 0.16);
-  background-color: color-mix(in srgb, var(--n-color-target) 14%, transparent);
-  box-shadow: inset 3px 0 0 0 var(--n-color-target);
+  background-color: var(--wash);
+  box-shadow: inset 3px 0 0 0 var(--cue);
 }
 
 /* n-list-item 内部是 flex 行，`.n-list-item__main` 的自动最小尺寸按 min-content 算：

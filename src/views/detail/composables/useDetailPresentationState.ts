@@ -4,7 +4,6 @@ import type { NodeInfo, UnifiedFlowItem } from '../../../types'
 import { getRuntimeStatusTagType, getRuntimeStatusText } from '../../../utils/runtimeStatus'
 
 interface UseDetailPresentationStateOptions {
-  isMobile: Ref<boolean>
   selectedNode: Ref<NodeInfo | null>
   selectedFlowItem: Ref<UnifiedFlowItem | null>
   currentRecognitionItem: Ref<UnifiedFlowItem | null>
@@ -19,7 +18,7 @@ const pickStartTime = (
   fallbackTimestamp?: string | null,
   finalFallback?: string | null,
 ): string => {
-  return startTimestamp || fallbackTimestamp || finalFallback || '-'
+  return startTimestamp || fallbackTimestamp || finalFallback || '未记录'
 }
 
 export const useDetailPresentationState = (options: UseDetailPresentationStateOptions) => {
@@ -96,18 +95,12 @@ export const useDetailPresentationState = (options: UseDetailPresentationStateOp
   }
 
   const showNodeCompletedRow = computed(() => {
-    const node = options.selectedNode.value
-    const details = node?.node_details
-    if (!node || !details) return false
-    if (node.status === 'failed' && !details.completed) return false
-    return true
+    return typeof options.selectedNode.value?.node_details?.completed === 'boolean'
   })
 
   const nodeCompletedValue = computed(
     () => options.selectedNode.value?.node_details?.completed ?? false,
   )
-
-  const descriptionColumns = computed(() => (options.isMobile.value ? 1 : 2))
 
   return {
     statusType,
@@ -120,6 +113,5 @@ export const useDetailPresentationState = (options: UseDetailPresentationStateOp
     getFlowTypeLabel,
     showNodeCompletedRow,
     nodeCompletedValue,
-    descriptionColumns,
   }
 }

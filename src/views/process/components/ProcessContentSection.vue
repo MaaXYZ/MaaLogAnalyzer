@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { NodeInfo, TaskInfo } from '../../../types'
-import type { NodeNavMode, NodeNavViewItem } from '../composables/useNodeNavSearch'
 import type { VNodeChild } from 'vue'
 import EmptyUploadPanel from './EmptyUploadPanel.vue'
 import ProcessMobilePane from './ProcessMobilePane.vue'
@@ -38,19 +37,9 @@ const props = defineProps<{
   followLast: boolean
   pendingScrollNodeId?: number | null
   taskListCollapsed: boolean
-  nodeNavCollapsed: boolean
   taskListSize: number
-  nodeNavSize: number
   activeTaskIndex: number
-  nodeNavItems: NodeNavViewItem[]
-  nodeNavSearchText: string
-  normalizedNodeNavSearchText: string
-  nodeNavFailedOnly: boolean
-  nodeNavFailedCount: number
-  nodeNavMode: NodeNavMode
-  nodeNavEmptyDescription: string
   setTaskListPanelRef: (instance: unknown | null) => void
-  setNodeNavPanelRef: (instance: unknown | null) => void
   onTauriOpen: () => void
   onTauriOpenFolder: () => void
   onVSCodeOpen: () => void
@@ -64,17 +53,11 @@ const props = defineProps<{
   onSelectRecognition: (node: NodeInfo, attemptIndex: number) => void
   onSelectFlowItem: (node: NodeInfo, flowItemId: string) => void
   onUpdateTaskListSize: (size: number) => void
-  onUpdateNodeNavSize: (size: number) => void
   onToggleTaskList: () => void
-  onToggleNodeNav: () => void
   onExpandDetail: () => void
   onSelectTaskIndex: (index: number) => void
   onLocateTaskFailure: (index: number, nodeId: number) => void
   onToggleFollow: () => void
-  onUpdateNodeNavSearchText: (text: string) => void
-  onUpdateNodeNavMode: (mode: NodeNavMode) => void
-  onToggleNodeNavFailedOnly: () => void
-  onSelectNodeNav: (index: number) => void
   onManualScrollUp: () => void
   safeScrollToItem?: (index: number) => Promise<boolean>
 }>()
@@ -122,16 +105,14 @@ const props = defineProps<{
     <template v-else>
       <process-desktop-pane
         :task-list-collapsed="props.taskListCollapsed"
-        :node-nav-collapsed="props.nodeNavCollapsed"
         :detail-view-collapsed="props.detailViewCollapsed"
         :show-detail-button="props.showDetailButton"
         :task-list-size="props.taskListSize"
-        :node-nav-size="props.nodeNavSize"
         :tasks="props.tasks"
         :active-task-index="props.activeTaskIndex"
         :current-nodes="props.currentNodes"
         :selected-node-id="props.selectedNode?.node_id ?? null"
-        :selected-flow-item-id="props.selectedFlowItemId ?? null"
+        :selected-flow-item-id="props.selectedFlowItemId"
         :selected-task-key="getSelectedTaskKey(props.selectedTask)"
         :preserve-scroll-on-activate="
           props.pendingScrollNodeId == null && (!props.isRealtimeStreaming || !props.followLast)
@@ -145,32 +126,18 @@ const props = defineProps<{
         :reload-options="props.reloadOptions"
         :is-in-tauri="props.isInTauri"
         :is-in-v-s-code="props.isInVSCode"
-        :node-nav-items="props.nodeNavItems"
-        :node-nav-search-text="props.nodeNavSearchText"
-        :normalized-node-nav-search-text="props.normalizedNodeNavSearchText"
-        :node-nav-failed-only="props.nodeNavFailedOnly"
-        :node-nav-failed-count="props.nodeNavFailedCount"
-        :node-nav-mode="props.nodeNavMode"
-        :node-nav-empty-description="props.nodeNavEmptyDescription"
         :is-vscode-launch-embed="props.isVscodeLaunchEmbed"
         :bridge-request-task-doc="props.bridgeRequestTaskDoc"
         :bridge-reveal-task="props.bridgeRevealTask"
         :set-task-list-panel-ref="props.setTaskListPanelRef"
-        :set-node-nav-panel-ref="props.setNodeNavPanelRef"
         :safe-scroll-to-item="props.safeScrollToItem"
         @update:task-list-size="props.onUpdateTaskListSize"
-        @update:node-nav-size="props.onUpdateNodeNavSize"
         @toggle-task-list="props.onToggleTaskList"
-        @toggle-node-nav="props.onToggleNodeNav"
         @expand-detail="props.onExpandDetail"
         @select-task-index="props.onSelectTaskIndex"
         @locate-failure="(index, nodeId) => props.onLocateTaskFailure(index, nodeId)"
         @toggle-follow="props.onToggleFollow"
         @reload-select="props.onReloadSelect"
-        @update:node-nav-search-text="props.onUpdateNodeNavSearchText"
-        @update:node-nav-mode="props.onUpdateNodeNavMode"
-        @toggle-node-nav-failed-only="props.onToggleNodeNavFailedOnly"
-        @select-node-nav="props.onSelectNodeNav"
         @manual-scroll-up="props.onManualScrollUp"
         @scroller-mounted="props.onScrollerMounted"
         @select-node="props.onSelectNode"

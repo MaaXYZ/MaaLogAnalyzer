@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, useAttrs, type VNodeChild } from 'vue'
+import { computed, h, useAttrs, useTemplateRef, type VNodeChild } from 'vue'
 import { NImage } from 'naive-ui'
 import type { ImageRenderToolbarProps } from 'naive-ui/es/image/src/public-types'
 import { isTauri } from '../utils/platform'
@@ -210,8 +210,10 @@ const renderToolbar = ({ nodes }: ImageRenderToolbarProps): VNodeChild => {
     nodes.close,
   ]
 }
+const image = useTemplateRef('image')
+defineExpose({ showPreview: () => image.value?.showPreview() })
 </script>
 
 <template>
-  <n-image v-bind="attrs" :src="resolvedSrc" :render-toolbar="renderToolbar" />
+  <n-image ref="image" v-bind="attrs" :src="resolvedSrc" :render-toolbar="renderToolbar" />
 </template>

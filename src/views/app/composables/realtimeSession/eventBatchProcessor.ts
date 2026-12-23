@@ -4,7 +4,6 @@ interface ProcessRealtimeEventBatchOptions {
   session: RealtimeSessionState
   events: RealtimeEventItem[]
   mode: 'live' | 'snapshot'
-  shouldMaintainRealtimeTextTargets: boolean
   toSyntheticEventLine: (event: RealtimeEventItem) => string | null
   requestRealtimeSnapshot: (sessionId: string, lastSeq: number) => Promise<void>
 }
@@ -36,9 +35,6 @@ export const processRealtimeEventBatch = async (
     const line = options.toSyntheticEventLine(event)
     options.session.lastSeq = event.seq
     if (!line) continue
-    if (options.shouldMaintainRealtimeTextTargets) {
-      options.session.lines?.push(line)
-    }
     options.session.pendingLines.push(line)
     appended++
   }

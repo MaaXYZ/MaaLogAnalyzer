@@ -6,7 +6,7 @@ import { getSettings } from '../utils/settings'
 import { extractTime } from '../utils/formatDuration'
 import { useNodeCardTaskDoc } from './nodeCard/useNodeCardTaskDoc'
 import { useMergedRecognitionList } from './nodeCard/useMergedRecognitionList'
-import { filterCollapsedUnrecognizedRounds } from './nodeCard/recognitionRoundState'
+import { findSelectedRecognitionAttempt } from './nodeCard/recognitionRoundState'
 import NodeCardDetailed from './NodeCardDetailed.vue'
 import NodeCardCompact from './NodeCardCompact.vue'
 import NodeCardTree from './NodeCardTree.vue'
@@ -22,6 +22,7 @@ const props = defineProps<{
   showTreeCollapseHint?: boolean
   // 时间线里当前选中的节点卡片，用于给出与左侧导航行一致的选中反馈
   selected?: boolean
+  selectedFlowItemId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -34,8 +35,9 @@ const emit = defineEmits<{
 // 跟踪哪些识别尝试的嵌套节点是展开的
 const expandedAttempts = ref<Map<number, boolean>>(new Map())
 
-// 跟踪用户手动展开的“完全未识别”轮次
-const expandedUnrecognizedRounds = ref<Set<number>>(new Set())
+const selectedAttemptIndex = computed(() =>
+  findSelectedRecognitionAttempt(props.node, props.selectedFlowItemId),
+)
 
 // 跟踪 Recognition 部分是否展开
 const recognitionExpanded = ref(!settings.defaultCollapseRecognition)
@@ -45,7 +47,10 @@ const actionExpanded = ref(!settings.defaultCollapseRootActionList)
 
 const forceExpandRelatedWhileRunning = computed(() => props.node.status === 'running')
 const effectiveRecognitionExpanded = computed(
-  () => forceExpandRelatedWhileRunning.value || recognitionExpanded.value,
+  () =>
+    forceExpandRelatedWhileRunning.value ||
+    selectedAttemptIndex.value >= 0 ||
+    recognitionExpanded.value,
 )
 const effectiveActionExpanded = computed(
   () => forceExpandRelatedWhileRunning.value || actionExpanded.value,
@@ -61,7 +66,6 @@ watch(
   () => props.node?.node_id,
   () => {
     expandedAttempts.value.clear()
-    expandedUnrecognizedRounds.value.clear()
     syncSectionExpandStateFromSettings()
   },
   { flush: 'sync' },
@@ -107,7 +111,8 @@ const toggleNestedNodes = (attemptIndex: number) => {
 
 // 检查嵌套识别节点是否展开
 const isExpanded = (attemptIndex: number) => {
-  if (forceExpandRelatedWhileRunning.value) return true
+  if (forceExpandRelatedWhileRunning.value || selectedAttemptIndex.value === attemptIndex)
+    return true
   const value = expandedAttempts.value.get(attemptIndex)
   return value !== undefined ? value : !settings.defaultCollapseNestedRecognition
 }
@@ -116,29 +121,6 @@ const { visibleRecognitionList, fullyUnrecognizedRoundIndexes } = useMergedRecog
   node: toRef(props, 'node'),
   showNotRecognizedNodes: computed(() => settings.showNotRecognizedNodes),
 })
-
-const isUnrecognizedRoundExpanded = (roundIndex: number): boolean => {
-  if (forceExpandRelatedWhileRunning.value) return true
-  return expandedUnrecognizedRounds.value.has(roundIndex)
-}
-
-const toggleUnrecognizedRound = (roundIndex: number) => {
-  const next = new Set(expandedUnrecognizedRounds.value)
-  if (next.has(roundIndex)) {
-    next.delete(roundIndex)
-  } else {
-    next.add(roundIndex)
-  }
-  expandedUnrecognizedRounds.value = next
-}
-
-const displayedRecognitionList = computed(() =>
-  filterCollapsedUnrecognizedRounds(
-    visibleRecognitionList.value,
-    fullyUnrecognizedRoundIndexes.value,
-    isUnrecognizedRoundExpanded,
-  ),
-)
 
 const sharedNodeCardBaseProps = computed(() => ({
   node: props.node,
@@ -149,7 +131,7 @@ const sharedNodeCardBaseProps = computed(() => ({
 
 const sharedExpandableViewProps = computed(() => ({
   ...sharedNodeCardBaseProps.value,
-  mergedRecognitionList: displayedRecognitionList.value,
+  selectedAttemptIndex: selectedAttemptIndex.value,
   recognitionExpanded: effectiveRecognitionExpanded.value,
   actionExpanded: effectiveActionExpanded.value,
   defaultCollapseNestedRecognition: settings.defaultCollapseNestedRecognition,
@@ -157,7 +139,6 @@ const sharedExpandableViewProps = computed(() => ({
   isExpanded,
   forceExpandRelatedWhileRunning: forceExpandRelatedWhileRunning.value,
   fullyUnrecognizedRoundIndexes: fullyUnrecognizedRoundIndexes.value,
-  isUnrecognizedRoundExpanded,
 }))
 
 const handleSelectAction = (node: NodeInfo) => {
@@ -245,7 +226,6 @@ const toggleActionSection = () => {
           @toggle-recognition="toggleRecognitionSection"
           @toggle-action="toggleActionSection"
           @toggle-nested="toggleNestedNodes"
-          @toggle-unrecognized-round="toggleUnrecognizedRound"
         />
         <node-card-compact
           v-else-if="settings.displayMode === 'compact'"
@@ -264,7 +244,6 @@ const toggleActionSection = () => {
           @toggle-recognition="toggleRecognitionSection"
           @toggle-action="toggleActionSection"
           @toggle-nested="toggleNestedNodes"
-          @toggle-unrecognized-round="toggleUnrecognizedRound"
         />
       </div>
     </n-card>

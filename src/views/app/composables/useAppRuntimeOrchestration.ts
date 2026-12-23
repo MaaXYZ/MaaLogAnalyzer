@@ -1,19 +1,12 @@
-import type { TextSearchLoadedTarget } from './useTextSearchTargets'
 import type { UseBridgeRuntimeOptions } from './bridgeRuntime/types'
 import { useBridgeRuntime } from './useBridgeRuntime'
 
 type RuntimeOptionOverrides = Omit<
   UseBridgeRuntimeOptions,
-  | 'parseIntervalMs'
-  | 'snapshotTimeoutMs'
-  | 'snapshotMaxBatchSize'
-  | 'onSessionReset'
-  | 'onRealtimeStartReset'
+  'parseIntervalMs' | 'snapshotTimeoutMs' | 'snapshotMaxBatchSize' | 'onRealtimeStartReset'
 >
 
 export interface UseAppRuntimeOrchestrationOptions extends RuntimeOptionOverrides {
-  clearDeferredTextSearchTargets: () => void
-  setTextSearchLoadedTargets: (targets: TextSearchLoadedTarget[], defaultId?: string) => void
   resetParserDebugAssets: () => void
   resetAnalysisState: () => void
 }
@@ -28,12 +21,10 @@ export const useAppRuntimeOrchestration = (options: UseAppRuntimeOrchestrationOp
     appEmbedMode: options.appEmbedMode,
     isVscodeLaunchEmbed: options.isVscodeLaunchEmbed,
     bridgeThemeUpdatedEvent: options.bridgeThemeUpdatedEvent,
-    shouldMaintainRealtimeTextTargets: options.shouldMaintainRealtimeTextTargets,
     parseIntervalMs: REALTIME_PARSE_INTERVAL_MS,
     snapshotTimeoutMs: REALTIME_SNAPSHOT_REQUEST_TIMEOUT_MS,
     snapshotMaxBatchSize: REALTIME_SNAPSHOT_MAX_BATCH_SIZE,
     parser: options.parser,
-    textSearchLoadedDefaultTargetId: options.textSearchLoadedDefaultTargetId,
     selectedNode: options.selectedNode,
     selectedFlowItemId: options.selectedFlowItemId,
     asRecord: options.asRecord,
@@ -44,11 +35,6 @@ export const useAppRuntimeOrchestration = (options: UseAppRuntimeOrchestrationOp
     buildNodeFlowItems: options.buildNodeFlowItems,
     flattenFlowItems: options.flattenFlowItems,
     applyParsedTasks: options.applyParsedTasks,
-    syncRealtimeLoadedTarget: options.syncRealtimeLoadedTarget,
-    onSessionReset: () => {
-      options.clearDeferredTextSearchTargets()
-      options.setTextSearchLoadedTargets([])
-    },
     onRealtimeStartReset: () => {
       options.resetParserDebugAssets()
       options.parser.resetParsedEvents()
@@ -61,11 +47,11 @@ export const useAppRuntimeOrchestration = (options: UseAppRuntimeOrchestrationOp
     cleanupRealtimeSession,
     realtimeStreaming,
     realtimeParseFailed,
-    isRealtimeContext,
     bridgeRecognitionImages,
     bridgeRecognitionImageRefs,
     bridgeRecognitionLoading,
     bridgeRecognitionError,
+    bridgeRecognitionFrameCache,
     invalidateBridgeRecognitionLoad,
     clearBridgeRecognitionState,
     bridgeNodeDefinition,
@@ -78,6 +64,7 @@ export const useAppRuntimeOrchestration = (options: UseAppRuntimeOrchestrationOp
     bridgeOpenCrop,
     clearBridgeImageCache,
     clearBridgeTaskDocCache,
+    clearBridgeRecognitionFrameCache,
   } = useBridgeRuntime(bridgeRuntimeOptions)
 
   const handleAppCleanup = () => {
@@ -87,6 +74,7 @@ export const useAppRuntimeOrchestration = (options: UseAppRuntimeOrchestrationOp
     clearBridgeNodeDefinitionState()
     clearBridgeImageCache()
     clearBridgeTaskDocCache()
+    clearBridgeRecognitionFrameCache()
     cleanupRealtimeSession()
     options.resetParserDebugAssets()
   }
@@ -95,11 +83,11 @@ export const useAppRuntimeOrchestration = (options: UseAppRuntimeOrchestrationOp
     stopRealtimeSession,
     realtimeStreaming,
     realtimeParseFailed,
-    isRealtimeContext,
     bridgeRecognitionImages,
     bridgeRecognitionImageRefs,
     bridgeRecognitionLoading,
     bridgeRecognitionError,
+    bridgeRecognitionFrameCache,
     bridgeNodeDefinition,
     bridgeNodeDefinitionLoading,
     bridgeNodeDefinitionError,

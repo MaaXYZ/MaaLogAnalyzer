@@ -11,7 +11,6 @@ export interface RealtimeSessionState {
   sessionId: string
   startedAt: number
   lastSeq: number
-  lines?: string[]
   pendingLines: string[]
 }
 
@@ -25,7 +24,6 @@ export interface SnapshotRequestResult {
 
 export interface UseRealtimeSessionOptions {
   getBridge: () => BridgeController | null
-  shouldMaintainRealtimeTextTargets: boolean
   parseIntervalMs: number
   snapshotTimeoutMs: number
   snapshotMaxBatchSize: number
@@ -34,7 +32,6 @@ export interface UseRealtimeSessionOptions {
   appendRealtimeLines: (lines: string[]) => void
   getTasksSnapshot: () => unknown[]
   applyParsedTasks: (tasks: unknown[], preserveSelection: boolean) => void
-  syncRealtimeLoadedTarget: (session: RealtimeSessionState) => void
   onSessionReset: () => void
   onRealtimeStartReset: () => void
 }
