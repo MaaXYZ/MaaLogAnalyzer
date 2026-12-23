@@ -52,28 +52,29 @@ export const useTutorialRunner = (options: UseTutorialRunnerOptions) => {
 
   const startTour = async (auto = false) => {
     if (tutorialLoadingSample.value || options.loading.value) return
+    const indexes = auto ? getPendingStepIndexes() : options.tutorialSteps.map((_, idx) => idx)
+    if (indexes.length === 0) return
     tutorialLoadingSample.value = true
-    options.loading.value = true
 
     try {
-      const tutorialSampleLog = await options.loadTutorialSampleLog()
-      await options.processLogContent(tutorialSampleLog)
       if (options.getTasksLength() === 0) {
-        options.onError('Built-in sample failed to load: no tasks parsed.')
-        return
+        options.loading.value = true
+        try {
+          const tutorialSampleLog = await options.loadTutorialSampleLog()
+          // A host may load a real log while the sample import is pending.
+          if (options.getTasksLength() === 0) await options.processLogContent(tutorialSampleLog)
+          if (options.getTasksLength() === 0) {
+            options.onError('Built-in sample failed to load: no tasks parsed.')
+            return
+          }
+        } finally {
+          options.loading.value = false
+        }
       }
-
-      const indexes = auto ? getPendingStepIndexes() : options.tutorialSteps.map((_, idx) => idx)
-
-      if (indexes.length === 0) {
-        return
-      }
-
       await options.activateTour(indexes)
     } catch (error) {
       options.onError(getErrorMessage(error))
     } finally {
-      options.loading.value = false
       tutorialLoadingSample.value = false
     }
   }

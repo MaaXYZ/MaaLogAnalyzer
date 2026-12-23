@@ -8,7 +8,6 @@ export interface TourStepLike {
   sectionTitle: string
   padding?: number
   optional?: boolean
-  view?: string
 }
 
 export interface TourRect {
@@ -21,6 +20,5 @@ export interface TourRect {
 export interface UseTutorialTourOptions {
   steps: TourStepLike[]
   isMobile: Ref<boolean>
-  viewMode: Ref<string>
-  showAboutModal: Ref<boolean>
+  prepareStep: (stepId: string) => void
 }

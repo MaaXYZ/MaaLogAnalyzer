@@ -1,4 +1,7 @@
-export type TourViewMode = 'analysis' | 'search' | 'statistics' | 'flowchart' | 'split'
+import type { InjectionKey, Ref } from 'vue'
+
+export const activeTourStepKey: InjectionKey<Readonly<Ref<string | null>>> =
+  Symbol('activeTourStep')
 
 export type TourPlacement = 'auto' | 'top' | 'right' | 'bottom' | 'left'
 
@@ -10,9 +13,9 @@ export interface TourStep {
   sectionTitle: string
   title: string
   content: string
+  mobileContent?: string
   target: string
   mobileTarget?: string
-  view?: TourViewMode
   placement?: TourPlacement
   padding?: number
   action?: TourAction

@@ -1,4 +1,5 @@
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, provide, ref, watch } from 'vue'
+import { activeTourStepKey } from '../../../tutorial/types'
 import { useTourSectionState } from './tutorialTour/sectionState'
 import {
   getTourTargetSelector,
@@ -33,7 +34,13 @@ export const useTutorialTour = <T extends TourStepLike>(
     currentTourSectionStepIndex,
   } = useTourSectionState(currentTourSteps, currentTourStep, tourStepIndex)
 
+  provide(
+    activeTourStepKey,
+    computed(() => (tourActive.value ? (currentTourStep.value?.id ?? null) : null)),
+  )
+
   const stopTour = () => {
+    tourResolveRunId.value += 1
     tourActive.value = false
     tourTargetFound.value = false
     tourTargetElement.value = null
@@ -48,21 +55,12 @@ export const useTutorialTour = <T extends TourStepLike>(
 
     const runId = ++tourResolveRunId.value
     const targetSelector = getTourTargetSelector(step, options.isMobile.value)
-    const needsAboutModal =
-      step.id === 'tutorial-replay-entry' || targetSelector.includes('about-start-tutorial')
-
-    if (step.view && options.viewMode.value !== step.view) {
-      options.viewMode.value = step.view
-    }
-
-    if (needsAboutModal && !options.showAboutModal.value) {
-      options.showAboutModal.value = true
-    } else if (!needsAboutModal && options.showAboutModal.value) {
-      options.showAboutModal.value = false
-    }
+    tourTargetFound.value = false
+    tourTargetElement.value = null
+    tourTargetRect.value = null
+    options.prepareStep(step.id)
 
     await nextTick()
-    await new Promise((resolve) => setTimeout(resolve, needsAboutModal ? 180 : 80))
 
     const timeout = step.optional ? 1500 : 5000
     const el = await waitForElement(targetSelector, timeout)
@@ -78,7 +76,7 @@ export const useTutorialTour = <T extends TourStepLike>(
       return
     }
 
-    el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
+    el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' })
     await new Promise((resolve) => setTimeout(resolve, 140))
 
     if (runId !== tourResolveRunId.value || !tourActive.value) {
@@ -95,6 +93,16 @@ export const useTutorialTour = <T extends TourStepLike>(
     if (!tourTargetElement.value) return
     tourTargetRect.value = updateTourRectFromElement(tourTargetElement.value, currentTourStep.value)
   }
+
+  watch(options.isMobile, () => {
+    if (tourActive.value) void resolveCurrentTourTarget()
+  })
+  watch(tourTargetElement, (element, _, onCleanup) => {
+    if (!element) return
+    const observer = new ResizeObserver(handleTourViewportChange)
+    observer.observe(element)
+    onCleanup(() => observer.disconnect())
+  })
 
   const activateTour = async (indexes: number[]) => {
     activeTourStepIndexes.value = indexes
@@ -133,7 +141,6 @@ export const useTutorialTour = <T extends TourStepLike>(
     currentTourSectionStepIndex,
     currentTourSectionStepTotal,
     stopTour,
-    resolveCurrentTourTarget,
     handleTourViewportChange,
     activateTour,
     handleTourPrev,

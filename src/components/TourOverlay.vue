@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NButton, NCard, NFlex, NText } from 'naive-ui'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { NButton, NCard, NFlex, NText, useThemeVars } from 'naive-ui'
 import type { TourStep } from '../tutorial/types'
 
 interface RectLike {
@@ -9,7 +9,6 @@ interface RectLike {
   width: number
   height: number
 }
-
 const props = defineProps<{
   active: boolean
   step: TourStep | null
@@ -23,250 +22,150 @@ const props = defineProps<{
   targetRect: RectLike | null
   targetFound: boolean
 }>()
-
-const emit = defineEmits<{
-  prev: []
-  next: []
-  finish: []
-  skip: []
-  retry: []
-}>()
-
-const canPrev = computed(() => props.stepIndex > 0)
-const isLast = computed(() => props.stepIndex >= props.totalSteps - 1)
-const prevLabel = computed(() => props.step?.prevLabel || '上一步')
-const nextLabel = computed(() => props.step?.nextLabel || '下一步')
-
-const viewportWidth = ref(window.innerWidth)
-const viewportHeight = ref(window.innerHeight)
-
+const emit = defineEmits<{ prev: []; next: []; finish: []; skip: []; retry: [] }>()
+const id = useId()
+const theme = useThemeVars()
+const overlay = ref<HTMLElement | null>(null)
+const heading = ref<HTMLElement | null>(null)
+const card = ref<HTMLElement | null>(null)
+const supportsPopover = 'popover' in HTMLElement.prototype
+const viewport = ref({ width: window.innerWidth, height: window.innerHeight })
+const height = ref(240)
+const mobile = computed(() => viewport.value.width <= 900)
+const content = computed(() => (mobile.value && props.step?.mobileContent) || props.step?.content)
 const updateViewport = () => {
-  viewportWidth.value = window.innerWidth
-  viewportHeight.value = window.innerHeight
+  viewport.value = { width: window.innerWidth, height: window.innerHeight }
 }
-
-onMounted(() => {
-  window.addEventListener('resize', updateViewport)
-  window.addEventListener('orientationchange', updateViewport)
+let returnFocus: HTMLElement | null = null
+const observer = new ResizeObserver(() => {
+  if (card.value) height.value = card.value.getBoundingClientRect().height
 })
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateViewport)
-  window.removeEventListener('orientationchange', updateViewport)
+watch(card, (element) => {
+  observer.disconnect()
+  if (element) observer.observe(element)
 })
-
-const viewport = computed(() => ({
-  width: viewportWidth.value,
-  height: viewportHeight.value,
-}))
-
-const isMobileViewport = computed(() => viewport.value.width <= 900)
-
-const clamp = (value: number, min: number, max: number) => {
-  if (max < min) return min
-  return Math.max(min, Math.min(value, max))
-}
-
-// Hide card/highlight briefly while switching steps.
-const stepSwitching = ref(false)
-let switchTimer: ReturnType<typeof setTimeout> | null = null
-
-const clearSwitchTimer = () => {
-  if (!switchTimer) return
-  clearTimeout(switchTimer)
-  switchTimer = null
-}
-
+watch(overlay, (element) => {
+  if (element && supportsPopover) element.showPopover()
+})
 watch(
   () => props.active,
   (active) => {
-    if (!active) {
-      clearSwitchTimer()
-      stepSwitching.value = false
-      return
+    if (active) {
+      returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    } else {
+      const target =
+        returnFocus?.isConnected && returnFocus.getClientRects().length
+          ? returnFocus
+          : document.querySelector<HTMLElement>(
+              '[data-tour="analysis-task-switch"], [data-task-index][aria-current="true"]',
+            )
+      target?.focus({ preventScroll: true })
     }
-
-    stepSwitching.value = true
-    clearSwitchTimer()
-    switchTimer = setTimeout(() => {
-      stepSwitching.value = false
-      switchTimer = null
-    }, 1200)
   },
+  { flush: 'pre' },
 )
 watch(
-  () => props.step?.id,
-  (nextId, prevId) => {
-    if (!nextId || nextId === prevId) return
-    stepSwitching.value = true
-    clearSwitchTimer()
-    // Failsafe: never keep it hidden forever.
-    switchTimer = setTimeout(() => {
-      stepSwitching.value = false
-      switchTimer = null
-    }, 1200)
+  () => [props.active, props.step?.id, props.targetFound],
+  async () => {
+    if (!props.active) return
+    await nextTick()
+    heading.value?.focus({ preventScroll: true })
   },
+  { flush: 'post' },
 )
-
-watch(
-  () => [
-    props.targetFound,
-    props.targetRect?.top,
-    props.targetRect?.left,
-    props.targetRect?.width,
-    props.targetRect?.height,
-  ],
-  () => {
-    if (!stepSwitching.value) return
-    if (!props.targetFound || !props.targetRect) return
-    clearSwitchTimer()
-    // Let layout settle for one frame before showing.
-    requestAnimationFrame(() => {
-      stepSwitching.value = false
-    })
-  },
-)
-
-const maskTopStyle = computed(() => {
-  if (!props.targetRect || !props.targetFound) {
-    return { top: '0px', left: '0px', width: '100vw', height: '100vh' }
-  }
-  return {
-    top: '0px',
-    left: '0px',
-    width: '100vw',
-    height: `${Math.max(0, props.targetRect.top)}px`,
-  }
+onMounted(() => window.addEventListener('resize', updateViewport))
+onBeforeUnmount(() => {
+  observer.disconnect()
+  window.removeEventListener('resize', updateViewport)
 })
-
-const maskBottomStyle = computed(() => {
-  if (!props.targetRect || !props.targetFound) {
-    return { top: '0px', left: '0px', width: '0px', height: '0px' }
-  }
-  const top = props.targetRect.top + props.targetRect.height
-  return {
-    top: `${top}px`,
-    left: '0px',
-    width: '100vw',
-    height: `${Math.max(0, viewport.value.height - top)}px`,
-  }
-})
-
-const maskLeftStyle = computed(() => {
-  if (!props.targetRect || !props.targetFound) {
-    return { top: '0px', left: '0px', width: '0px', height: '0px' }
-  }
-  return {
-    top: `${props.targetRect.top}px`,
-    left: '0px',
-    width: `${Math.max(0, props.targetRect.left)}px`,
-    height: `${props.targetRect.height}px`,
-  }
-})
-
-const maskRightStyle = computed(() => {
-  if (!props.targetRect || !props.targetFound) {
-    return { top: '0px', left: '0px', width: '0px', height: '0px' }
-  }
-  const left = props.targetRect.left + props.targetRect.width
-  return {
-    top: `${props.targetRect.top}px`,
-    left: `${left}px`,
-    width: `${Math.max(0, viewport.value.width - left)}px`,
-    height: `${props.targetRect.height}px`,
-  }
-})
-
-const highlightStyle = computed(() => {
-  if (!props.targetRect || !props.targetFound || stepSwitching.value) {
-    return { display: 'none' }
-  }
-  return {
-    top: `${props.targetRect.top}px`,
-    left: `${props.targetRect.left}px`,
-    width: `${props.targetRect.width}px`,
-    height: `${props.targetRect.height}px`,
-  }
-})
-
+const clamp = (value: number, min: number, max: number) =>
+  Math.max(min, Math.min(value, Math.max(min, max)))
 const cardStyle = computed(() => {
-  const safeGap = isMobileViewport.value ? 8 : 12
-  const width = Math.min(isMobileViewport.value ? 420 : 380, viewport.value.width - safeGap * 2)
-  const cardHeightEstimate = isMobileViewport.value ? 360 : 260
-  const maxTop = Math.max(safeGap, viewport.value.height - cardHeightEstimate - safeGap)
-  const maxLeft = Math.max(safeGap, viewport.value.width - width - safeGap)
-  const maxHeight = Math.max(220, viewport.value.height - safeGap * 2)
-
-  if (!props.targetRect || !props.targetFound) {
-    const centerLeft = Math.round((viewport.value.width - width) / 2)
-    const centerTop = Math.round((viewport.value.height - cardHeightEstimate) / 2)
-    return {
-      width: `${width}px`,
-      left: `${clamp(centerLeft, safeGap, maxLeft)}px`,
-      top: `${clamp(centerTop, safeGap, maxTop)}px`,
-      maxHeight: `${maxHeight}px`,
+  const gap = 12
+  const width = Math.min(380, viewport.value.width - gap * 2)
+  const maxTop = viewport.value.height - height.value - gap
+  const maxLeft = viewport.value.width - width - gap
+  const rect = props.targetFound ? props.targetRect : null
+  let left = (viewport.value.width - width) / 2
+  let top = (viewport.value.height - height.value) / 2
+  if (rect) {
+    left = rect.left + rect.width / 2 - width / 2
+    const below = viewport.value.height - rect.top - rect.height
+    const above = rect.top
+    top =
+      below >= height.value + gap || below >= above
+        ? rect.top + rect.height + gap
+        : rect.top - height.value - gap
+    if (!mobile.value && rect.height > height.value) {
+      if (rect.left + rect.width + width + gap * 2 <= viewport.value.width) {
+        left = rect.left + rect.width + gap
+        top = rect.top
+      } else if (rect.left >= width + gap * 2) {
+        left = rect.left - width - gap
+        top = rect.top
+      }
     }
   }
-
-  const gap = 12
-  const rect = props.targetRect
-  const centerX = rect.left + rect.width / 2
-  const placeBottom = rect.top + rect.height + cardHeightEstimate + safeGap <= viewport.value.height
-  const rawTop = placeBottom ? rect.top + rect.height + gap : rect.top - cardHeightEstimate - gap
-
-  const rawLeft = centerX - width / 2
-  const left = clamp(rawLeft, safeGap, maxLeft)
-  const top = clamp(rawTop, safeGap, maxTop)
-
   return {
     width: `${width}px`,
-    left: `${Math.round(left)}px`,
-    top: `${Math.round(top)}px`,
-    maxHeight: `${maxHeight}px`,
+    left: `${clamp(left, gap, maxLeft)}px`,
+    top: `${clamp(top, gap, maxTop)}px`,
+  }
+})
+const highlightStyle = computed(() => {
+  const rect = props.targetRect
+  if (!props.targetFound || !rect) return { display: 'none' }
+  return {
+    top: `${rect.top}px`,
+    left: `${rect.left}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
   }
 })
 </script>
 
 <template>
-  <div v-if="active" class="tour-overlay-root">
-    <div class="tour-mask" :style="maskTopStyle" />
-    <div class="tour-mask" :style="maskBottomStyle" />
-    <div class="tour-mask" :style="maskLeftStyle" />
-    <div class="tour-mask" :style="maskRightStyle" />
-
+  <div
+    v-if="active"
+    ref="overlay"
+    class="tour-overlay-root"
+    :popover="supportsPopover ? 'manual' : undefined"
+  >
     <div class="tour-highlight" :style="highlightStyle" />
-
-    <n-card v-show="!stepSwitching" class="tour-card" :style="cardStyle" :bordered="false">
-      <n-flex vertical style="gap: 10px">
-        <n-text depth="3" style="font-size: 12px">
-          板块 {{ sectionIndex }} / {{ sectionTotal }} · {{ sectionTitle || '未分组' }}
-        </n-text>
-        <n-text depth="3" style="font-size: 12px">
-          板块内步骤 {{ sectionStepIndex }} / {{ sectionStepTotal }} · 总步骤 {{ stepIndex + 1 }} /
-          {{ totalSteps }}
-        </n-text>
-        <n-text strong style="font-size: 16px">{{ step?.title || '引导' }}</n-text>
-        <n-text depth="2">{{ step?.content || '' }}</n-text>
-
-        <n-text v-if="!targetFound" type="warning" style="font-size: 12px">
-          当前步骤目标还未出现，可重试或先下一步。
-        </n-text>
-
-        <n-flex
-          justify="space-between"
-          align="center"
-          style="margin-top: 4px; gap: 8px; flex-wrap: wrap"
-        >
-          <n-button tertiary @click="emit('skip')">跳过并完成</n-button>
-          <n-flex style="gap: 8px; flex-wrap: wrap">
-            <n-button v-if="!targetFound" tertiary @click="emit('retry')">重试定位</n-button>
-            <n-button :disabled="!canPrev" @click="emit('prev')">{{ prevLabel }}</n-button>
-            <n-button v-if="!isLast" type="primary" @click="emit('next')">{{ nextLabel }}</n-button>
-            <n-button v-else type="primary" @click="emit('finish')">完成</n-button>
+    <div
+      ref="card"
+      class="tour-card"
+      :style="cardStyle"
+      role="dialog"
+      :aria-labelledby="`${id}-title`"
+      :aria-describedby="`${id}-content`"
+      @keydown.stop
+      @keydown.esc.prevent="emit('skip')"
+    >
+      <n-card :bordered="false" size="small">
+        <n-flex vertical style="gap: 12px">
+          <n-text depth="3" style="font-size: 12px"
+            >排障快速开始 · {{ stepIndex + 1 }} / {{ totalSteps }}</n-text
+          >
+          <h2 :id="`${id}-title`" ref="heading" tabindex="-1">{{ step?.title }}</h2>
+          <p :id="`${id}-content`">{{ content }}</p>
+          <n-text v-if="!targetFound" depth="3" style="font-size: 12px"
+            >此区域暂未显示，可重试定位或继续阅读。</n-text
+          >
+          <n-flex justify="space-between" align="center" style="gap: 8px">
+            <n-button tertiary @click="emit('skip')">跳过教程</n-button>
+            <n-flex style="gap: 8px">
+              <n-button v-if="!targetFound" tertiary @click="emit('retry')">重试</n-button>
+              <n-button v-if="stepIndex > 0" @click="emit('prev')">上一步</n-button>
+              <n-button v-if="stepIndex < totalSteps - 1" type="primary" @click="emit('next')"
+                >下一步</n-button
+              >
+              <n-button v-else type="primary" @click="emit('finish')">完成</n-button>
+            </n-flex>
           </n-flex>
         </n-flex>
-      </n-flex>
-    </n-card>
+      </n-card>
+    </div>
   </div>
 </template>
 
@@ -274,35 +173,43 @@ const cardStyle = computed(() => {
 .tour-overlay-root {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: v-bind('theme.fontFamily');
+  color: v-bind('theme.textColor2');
+  overflow: visible;
   z-index: 5000;
   pointer-events: none;
 }
-
-.tour-mask {
-  position: fixed;
-  background: rgba(0, 0, 0, 0.56);
-  pointer-events: auto;
-}
-
 .tour-highlight {
   position: fixed;
-  border: 2px solid #18a058;
-  border-radius: 10px;
-  box-shadow:
-    0 0 0 9999px rgba(0, 0, 0, 0),
-    0 0 0 4px rgba(24, 160, 88, 0.25);
-  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid var(--app-status-success-text, #18a058);
+  border-radius: 8px;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 22%);
 }
-
 .tour-card {
   position: fixed;
-  z-index: 5001;
   pointer-events: auto;
-  overflow: hidden;
-}
-
-.tour-card :deep(.n-card__content) {
+  max-height: calc(100dvh - 24px);
   overflow: auto;
-  max-height: calc(100vh - 96px);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 24%);
+}
+h2 {
+  margin: 0;
+  font-size: 16px;
+}
+p {
+  margin: 0;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.tour-card :deep(button) {
+  min-height: 40px;
 }
 </style>

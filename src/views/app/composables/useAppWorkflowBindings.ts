@@ -15,18 +15,6 @@ interface UseAppWorkflowBindingsOptions {
   stopRealtimeSession: () => void | Promise<void>
   resetAnalysisState: () => void
   resetParserDebugAssets: () => void
-  setDeferredTextSearchTargets: (
-    targets: Array<{
-      id: string
-      label: string
-      fileName: string
-      loadContent: () => Promise<string>
-    }>,
-    defaultId?: string,
-  ) => void
-  pickPreferredLogTargetId: (
-    targets: Array<{ id: string; label: string; fileName: string; content: string }>,
-  ) => string
   applyParsedTasks: (tasks: TaskInfo[], preserveSelection: boolean) => void
   onTaskSummaries?: (
     summaries: TaskSummary[],
@@ -36,8 +24,8 @@ interface UseAppWorkflowBindingsOptions {
   handleFileLoadingStart: () => void
   handleFileLoadingEnd: () => void
   steps: TourStep[]
+  prepareTourStep: (stepId: string) => void
   isMobile: Ref<boolean>
-  viewMode: Ref<string>
   showAboutModal: Ref<boolean>
   getTasksLength: () => number
   loadTutorialSampleLog: () => Promise<string>
@@ -57,8 +45,6 @@ export const useAppWorkflowBindings = (options: UseAppWorkflowBindingsOptions) =
     stopRealtimeSession: options.stopRealtimeSession,
     resetAnalysisState: options.resetAnalysisState,
     resetParserDebugAssets: options.resetParserDebugAssets,
-    setDeferredTextSearchTargets: options.setDeferredTextSearchTargets,
-    pickPreferredLogTargetId: options.pickPreferredLogTargetId,
     applyParsedTasks: options.applyParsedTasks,
     onTaskSummaries: options.onTaskSummaries,
     setTaskDetailLoader: options.setTaskDetailLoader,
@@ -71,8 +57,7 @@ export const useAppWorkflowBindings = (options: UseAppWorkflowBindingsOptions) =
   const tutorialTour = useTutorialTour({
     steps: options.steps,
     isMobile: options.isMobile,
-    viewMode: options.viewMode,
-    showAboutModal: options.showAboutModal,
+    prepareStep: options.prepareTourStep,
   })
 
   const tutorialRunner = useTutorialRunner({
