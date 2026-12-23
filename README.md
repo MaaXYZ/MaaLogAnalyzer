@@ -8,7 +8,7 @@
 # MaaLogAnalyzer
 
 _✨ 可视化分析基于 MaaFramework 开发应用的用户日志 ✨_</br>
-🔍 告别手翻百万行日志！用可视化+搜索的方式，高效定位、分析你的 Maa 应用运行问题 🔍
+按任务查看 Maa 应用的执行过程，快速定位失败节点，核对识别结果、动作和截图。
 
 </div>
 
@@ -35,12 +35,8 @@ _✨ 可视化分析基于 MaaFramework 开发应用的用户日志 ✨_</br>
 
 | 模块     | 说明                                                                                                                |
 | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| 日志分析 | 按任务展示执行过程<br>支持识别/动作详情查看<br>支持节点导航快速定位<br>支持虚拟滚动<br>支持布局比例保存             |
-| 文本搜索 | 支持关键字/正则搜索<br>支持搜索历史与快捷检索<br>支持大文件流式搜索<br>支持结果跳转上下文<br>支持布局比例保存       |
-| 流程图   | 基于 ELK 的节点关系可视化<br>支持执行顺序导航与回放<br>支持回放速度与聚焦缩放持久化<br>点击节点可高亮关联节点与连线 |
-| 运行统计 | 展示节点、识别/动作、Wait Freezes 的成功/失败、耗时与重试统计<br>适合做整体运行质量观察                             |
-| 分屏模式 | 上半区日志分析 + 下半区文本搜索<br>便于结构与原文对照排查<br>支持布局比例保存                                       |
-| 新手教程 | 首次加载样例数据后自动引导<br>按板块讲解主要功能<br>支持按教程版本增量引导<br>可在“关于 -> 快速开始”再次启动        |
+| 日志分析 | 按任务查看执行过程，搜索节点、筛选异常，查看识别与动作详情、来源行号和调试截图。 |
+| 新手教程 | 首次使用时自动加载样例，可在「关于 → 快速开始」再次启动。 |
 
 </div>
 
@@ -59,46 +55,6 @@ _✨ 可视化分析基于 MaaFramework 开发应用的用户日志 ✨_</br>
     <source media="(prefers-color-scheme: light)" type="image/webp" srcset="img/README-overview-light.webp">
     <source media="(prefers-color-scheme: light)" srcset="img/README-overview-light.png">
     <img src="img/README-overview.png" alt="日志分析界面" width="900" loading="lazy"/>
-  </picture>
-</div>
-
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/README-flowchart.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="img/README-flowchart.png">
-    <source media="(prefers-color-scheme: light)" type="image/webp" srcset="img/README-flowchart-light.webp">
-    <source media="(prefers-color-scheme: light)" srcset="img/README-flowchart-light.png">
-    <img src="img/README-flowchart.png" alt="流程图界面" width="900" loading="lazy"/>
-  </picture>
-</div>
-
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/README-search.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="img/README-search.png">
-    <source media="(prefers-color-scheme: light)" type="image/webp" srcset="img/README-search-light.webp">
-    <source media="(prefers-color-scheme: light)" srcset="img/README-search-light.png">
-    <img src="img/README-search.png" alt="文本搜索界面" width="900" loading="lazy"/>
-  </picture>
-</div>
-
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/README-split.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="img/README-split.png">
-    <source media="(prefers-color-scheme: light)" type="image/webp" srcset="img/README-split-light.webp">
-    <source media="(prefers-color-scheme: light)" srcset="img/README-split-light.png">
-    <img src="img/README-split.png" alt="分屏模式界面" width="900" loading="lazy"/>
-  </picture>
-</div>
-
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/README-statistics.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="img/README-statistics.png">
-    <source media="(prefers-color-scheme: light)" type="image/webp" srcset="img/README-statistics-light.webp">
-    <source media="(prefers-color-scheme: light)" srcset="img/README-statistics-light.png">
-    <img src="img/README-statistics.png" alt="运行统计界面" width="900" loading="lazy"/>
   </picture>
 </div>
 

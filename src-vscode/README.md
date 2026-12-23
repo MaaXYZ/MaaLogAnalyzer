@@ -10,7 +10,7 @@ Maa 日志分析器是一个用于分析 MaaFramework 日志的 VS Code 扩展�
 
 针对 MaaFramework 日志分析，当前扩展提供以下功能：
 
-- 多视图分析：日志分析、文本搜索、运行统计、流程图、分屏模式
+- 日志分析：按任务查看执行过程，搜索节点、筛选异常并查看识别与动作详情
 - 日志输入方式：
   - 选择日志文件（`.log`）
   - 选择日志压缩包（`.zip`）
@@ -31,7 +31,7 @@ Maa 日志分析器是一个用于分析 MaaFramework 日志的 VS Code 扩展�
 
 This extension currently provides the following capabilities for MaaFramework log analysis:
 
-- Multi-view analysis: Log Analysis, Text Search, Node Statistics, Flowchart, Split View
+- Log analysis: inspect task execution, search nodes, filter failures, and review recognition and action details.
 - Log input methods:
   - Select log files (`.log`)
   - Select log archives (`.zip`)

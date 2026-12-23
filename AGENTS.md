@@ -18,7 +18,8 @@ The core purpose is to parse MaaFramework logs (`maa.log`, `maa.bak.log`, zip lo
 - `packages/maa-log-parser/src/core/logParser.ts`: log parsing core implementation
 - `src/utils/fileDialog.ts`: cross-platform file/folder open logic (Web/Tauri)
 - `src/views/ProcessView.vue`: task list + flow entry interactions
-- `src/views/FlowchartView.vue`: flowchart rendering
+- `src/views/app/components/ProcessDetailSplit.vue`: process/detail split, execution timeline and preview wiring
+- `src/views/process/composables/useExecutionTrack.ts`: execution visual-mode decision and bridge frame prefetch
 - `src-tauri/`: desktop app (Rust + Tauri 2)
 - `src-tauri/capabilities/default.json`: Tauri permissions and fs scope
 - `src-vscode/src/extension.ts`: extension entry + commands + webview bridge
@@ -52,7 +53,7 @@ cd src-vscode && npm run compile
 4. Protocol events are reduced into a trace tree
 5. Tasks are projected from trace via `getTasksSnapshot()` or `consumeTasks()`
 6. UI-specific node flow / recognition views are derived from projected task data
-7. UI renders Process/Detail/Flow/Search views
+7. UI renders Process/Detail views (execution timeline, preview and records)
 
 ### Key Data Types
 
@@ -62,19 +63,20 @@ cd src-vscode && npm run compile
 - `NodeInfo`
 - `RecognitionAttempt`
 
-See `src/types.ts` for canonical definitions.
+See `packages/maa-log-parser/src/shared/types.ts` for canonical definitions;
+`src/types.ts` is a compatibility type facade.
 
 Compatibility note:
 
 - `src/types.ts` is now a compatibility type facade.
-- Canonical parser-owned type definitions live in `packages/maa-log-parser/src/types.ts`.
+- Canonical parser-owned type definitions live in `packages/maa-log-parser/src/shared/types.ts`.
 - `LogParser#getTasksSnapshot()` is non-consuming and should be used for realtime/incremental reads.
 - `LogParser#consumeTasks()` is consuming and clears buffered parser state after projection, which fits one-shot file parsing flows.
 
 ## Implementation Rules
 
 - Keep parser performance-first (avoid expensive per-line allocations)
-- Preserve string pooling behavior (`packages/maa-log-parser/src/stringPool.ts`)
+- Preserve string pooling behavior (`packages/maa-log-parser/src/shared/stringPool.ts`)
 - Keep Web/Tauri behavior aligned for file and folder loading
 - Do not introduce platform-specific behavior unless explicitly required
 - Prefer incremental fixes over broad refactors in parser/view sync code
@@ -104,7 +106,11 @@ Compatibility note:
 ## Known Pitfalls
 
 - Task selection sync issues can happen between watchers (`selectedTask` vs `initialTask`).
-- Flowchart index display must follow global task execution order, not local node order.
+- Do not decide execution visual mode from skeleton tasks (`_skeleton`); wait for the
+  projected task detail, because skeleton nodes carry no image evidence and the task key
+  stays unchanged when detail arrives.
+- Bridge timeline frame prefetch must stay bounded and concurrency-limited; if a cached
+  frame is evicted by the LRU, allow it to be requested again.
 - In Tauri folder-open flow, selecting the `debug` folder directly must work (check current folder first, then `debug` subfolder, then recursive search).
 - For VS Code webview CSP, avoid dynamic chunk loading unless nonce/CSP policy is configured for it.
 - Switching tasks in the 日志分析 view can take several hundred ms **in the vite dev server**; that is
