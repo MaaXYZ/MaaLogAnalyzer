@@ -6,7 +6,7 @@ describe('VS Code loadFile bridge', () => {
     vi.restoreAllMocks()
   })
 
-  it('forwards archive search text alongside selected primary logs', () => {
+  it('forwards only selected primary logs even if the host sends auxiliary text', () => {
     const onUploadContent = vi.fn()
     const onFileLoadingStart = vi.fn()
     const onFileLoadingEnd = vi.fn()
@@ -26,7 +26,6 @@ describe('VS Code loadFile bridge', () => {
       new Map(),
       new Map(),
       new Map(),
-      textFiles,
       primaryLogFiles,
     )
   })
@@ -82,7 +81,6 @@ describe('VS Code loadFile bridge', () => {
       new Map(),
       new Map([['vision', imageUrl]]),
       new Map(),
-      undefined,
       undefined,
     )
   })
@@ -166,7 +164,7 @@ describe('VS Code loadFile bridge', () => {
     expect(onFileLoadingStart).toHaveBeenCalledOnce()
     expect(onFileLoadingEnd).toHaveBeenCalledOnce()
     expect(acknowledgements).toHaveBeenCalledTimes(6)
-    const primaryLogFiles = onUploadContent.mock.calls[0][5]
+    const primaryLogFiles = onUploadContent.mock.calls[0][4]
     expect(primaryLogFiles).toHaveLength(1)
     expect(primaryLogFiles[0]).toMatchObject({ path: 'debug/maa.log', name: 'maa.log' })
     expect(await primaryLogFiles[0].loadContent()).toBe('hello world')

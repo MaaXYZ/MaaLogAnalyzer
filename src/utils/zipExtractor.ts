@@ -29,13 +29,9 @@ import {
   extractErrorImages,
   extractVisionImages,
   extractWaitFreezesImages,
-  isSearchTextFile,
   isNeededFile,
 } from './archiveShared'
-import type { ExtractedTextFile } from './archiveShared'
 import { toExactArrayBuffer } from './logInputSource'
-
-export type { ExtractedTextFile } from './archiveShared'
 
 export interface ExtractZipContentOptions {
   includeAuxiliaryFiles?: boolean
@@ -168,32 +164,6 @@ const createDeferredZipTextLoader = (
   }
 }
 
-const createDeferredSearchTextFiles = (
-  paths: readonly string[],
-  basePath: string,
-  loadContent: (path: string) => Promise<string>,
-): ExtractedTextFile[] => {
-  const basePrefix = basePath ? `${basePath.toLowerCase()}/` : ''
-  return paths
-    .filter((path) => {
-      const normalized = path.replace(/\\/g, '/')
-      const lower = normalized.toLowerCase()
-      if (basePrefix && !lower.startsWith(basePrefix)) return false
-      if (!isSearchTextFile(normalized)) return false
-      const name = normalized.substring(normalized.lastIndexOf('/') + 1)
-      return !isPrimaryLogFileName(name)
-    })
-    .map((path) => {
-      const normalized = path.replace(/\\/g, '/')
-      return {
-        path: normalized,
-        name: normalized.substring(normalized.lastIndexOf('/') + 1),
-        loadContent: async () => await loadContent(path),
-      }
-    })
-    .sort((a, b) => a.path.localeCompare(b.path))
-}
-
 /**
  * Extract logs and debug assets from one or more independent ZIP files.
  * MXU volumes are complete ZIP files, so entries must be merged before log discovery.
@@ -209,7 +179,6 @@ export async function extractZipContents(
   errorImages: Map<string, string>
   visionImages: Map<string, string>
   waitFreezesImages: Map<string, string>
-  textFiles: ExtractedTextFile[]
   primaryLogFiles: PrimaryLogFile[]
 } | null> {
   const includeAuxiliaryFiles = options.includeAuxiliaryFiles !== false
@@ -281,8 +250,10 @@ export async function extractZipContents(
   const paths = Object.keys(files)
 
   const basePath = selectedLogs[0].candidate.dirPath
-  const searchablePaths = paths.filter((path) => isSearchTextFile(path))
-  const loadDeferredText = createDeferredZipTextLoader(archiveFiles, searchablePaths)
+  const loadDeferredText = createDeferredZipTextLoader(
+    archiveFiles,
+    paths.filter((path) => selectedPaths.has(path) && !isGzipLog(path)),
+  )
   const selectedOrder = new Map(selectedOptions.map((option, index) => [option.path, index]))
   const selectedPrimaryLogs = selectedLogs
     .filter(({ item }) => selectedPaths.has(item.path))
@@ -330,11 +301,8 @@ export async function extractZipContents(
   const waitFreezesImages = includeAuxiliaryFiles
     ? extractWaitFreezesImages(fileMap, paths, basePath)
     : new Map<string, string>()
-  const textFiles = includeAuxiliaryFiles
-    ? createDeferredSearchTextFiles(paths, basePath, loadDeferredText)
-    : []
 
-  return { content: '', errorImages, visionImages, waitFreezesImages, textFiles, primaryLogFiles }
+  return { content: '', errorImages, visionImages, waitFreezesImages, primaryLogFiles }
 }
 
 /**

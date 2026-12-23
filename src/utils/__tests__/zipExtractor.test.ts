@@ -23,7 +23,7 @@ describe('extractZipContent', () => {
     vi.restoreAllMocks()
   })
 
-  it('loads selected gzip rotations across volumes with their source names and searchable text', async () => {
+  it('loads selected gzip rotations across volumes with their source names', async () => {
     const name = 'maafw.bak.2026.11.18-07.48.15.972.log.gz'
     const details = JSON.stringify({ task_id: 7, entry: '历史记录', hash: 'h', uuid: 'u' })
     const event = (time: string, status: string) =>
@@ -49,7 +49,6 @@ describe('extractZipContent', () => {
     )
     expect(result?.primaryLogFiles.map((file) => file.name)).toEqual([name, 'maafw.log'])
     expect(await result?.primaryLogFiles[0].loadContent?.()).toBe(history)
-    expect(result?.textFiles).toEqual([])
     const sources = createPrimaryLogParseInputs(result!.primaryLogFiles).reverse()
     const inputs = await prepareParserInputs(
       await Promise.all(sources.map(materializeWorkerParseInput)),
@@ -57,7 +56,10 @@ describe('extractZipContent', () => {
     )
     const parser = new LogParser()
     await parser.parseInputs(inputs)
-    expect(parser.getEventsSnapshot().map((event) => event.source?.path)).toEqual([name, 'maafw.log'])
+    expect(parser.getEventsSnapshot().map((event) => event.source?.path)).toEqual([
+      name,
+      'maafw.log',
+    ])
     expect(parser.consumeTasks()).toHaveLength(1)
     const broken = await extractZipContents(volumes, async (options) =>
       options.filter((o) => o.name === 'maafw.bak.log.gz'),
@@ -118,12 +120,7 @@ describe('extractZipContent', () => {
     expect(await result?.primaryLogFiles[0]?.loadContent?.()).toBe(
       '[2026-04-16 14:55:00.000][INF][Px1][Tx1][test] AutoCollectStart\n',
     )
-    expect(result?.textFiles).toHaveLength(1)
-    expect(result?.textFiles[0]).toMatchObject({
-      path: 'runtime.txt',
-      name: 'runtime.txt',
-    })
-    expect(await result?.textFiles[0]?.loadContent?.()).toBe('extra searchable text')
+    expect(result).not.toHaveProperty('textFiles')
     expect(result?.errorImages.has('2026.04.16-14.57.56.745_AutoCollectRoute1AssertLocation')).toBe(
       true,
     )
@@ -152,7 +149,6 @@ describe('extractZipContent', () => {
 
     expect(result?.primaryLogFiles).toHaveLength(1)
     expect(result?.primaryLogFiles[0]?.path).toBe('debug/maa.log')
-    expect(result?.textFiles).toEqual([])
     expect(result?.errorImages.size).toBe(0)
     expect(result?.visionImages.size).toBe(0)
     expect(result?.waitFreezesImages.size).toBe(0)
@@ -204,12 +200,6 @@ describe('extractZipContent', () => {
     ])
 
     expect(result?.primaryLogFiles).toHaveLength(1)
-    expect(result?.textFiles).toHaveLength(1)
-    expect(result?.textFiles[0]).toMatchObject({
-      path: 'runtime.txt',
-      name: 'runtime.txt',
-    })
-    expect(await result?.textFiles[0]?.loadContent?.()).toBe('text from another volume')
     expect(result?.errorImages.has('2026.04.16-14.57.56.745_Node')).toBe(true)
   })
 })

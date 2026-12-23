@@ -6,61 +6,13 @@ import {
   InputResourceLimitError,
   registerBrowserInputFile,
 } from '../../../utils/browserInputBudget'
-import { isPrimaryLogFileName } from '../../../utils/logFileDiscovery'
-import type { TextFileSource } from '../../../utils/textFileSource'
-import { decodeFileContent } from '../../../utils/textEncoding'
 
 export { isBakLogFileName, isMainLogFileName } from '../../../utils/logFileDiscovery'
-
-const TEXT_SEARCH_EXTENSIONS = ['.log', '.txt', '.jsonl'] as const
-
-export type LoadedTextFile = TextFileSource
 
 interface CollectedDebugAssets {
   errorImages: Map<string, string>
   visionImages: Map<string, string>
   waitFreezesImages: Map<string, string>
-}
-
-const isSearchTextFileName = (name: string) => {
-  const lower = name.toLowerCase()
-  return TEXT_SEARCH_EXTENSIONS.some((ext) => lower.endsWith(ext))
-}
-
-const normalizeLoadedPath = (rawPath: string) => {
-  const normalized = rawPath.replace(/\\/g, '/')
-  const lower = normalized.toLowerCase()
-  if (lower.startsWith('debug/')) return normalized
-  const debugIdx = lower.indexOf('/debug/')
-  if (debugIdx >= 0) {
-    return normalized.slice(debugIdx + 1)
-  }
-  const parts = normalized.split('/').filter(Boolean)
-  return parts.length > 1 ? parts.slice(1).join('/') : normalized
-}
-
-export const collectTextFilesFromFiles = async (
-  files: Iterable<File>,
-  budget = createBrowserInputBudget(null),
-): Promise<LoadedTextFile[]> => {
-  const result: LoadedTextFile[] = []
-  const seen = new Set<string>()
-  for (const file of files) {
-    if (!isSearchTextFileName(file.name)) continue
-    if (isPrimaryLogFileName(file.name)) continue
-    const rawPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name
-    const path = normalizeLoadedPath(rawPath)
-    if (seen.has(path)) continue
-    seen.add(path)
-    registerBrowserInputFile(budget, file, rawPath)
-    chargeBrowserInputFile(budget, file)
-    result.push({
-      path,
-      name: file.name,
-      loadContent: async () => decodeFileContent(new Uint8Array(await file.arrayBuffer())),
-    })
-  }
-  return result
 }
 
 const parseErrorImageKey = (fileName: string): string | null => {

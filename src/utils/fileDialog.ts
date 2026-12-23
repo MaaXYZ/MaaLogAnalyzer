@@ -12,8 +12,6 @@ import {
   openTauriPrimaryLog,
   type TauriArchiveLogs,
 } from './tauriPrimaryLogs'
-import { decodeFileContent } from './textEncoding'
-import type { TextFileSource } from './textFileSource'
 import { invoke } from '@tauri-apps/api/core'
 import { joinNativePath } from './nativePath'
 import { replaceBlobUrl } from './blobUrlMap'
@@ -43,22 +41,17 @@ import {
 
 export { isTauri, isVSCode }
 
-const TEXT_SEARCH_EXTENSIONS = ['.log', '.txt', '.jsonl'] as const
-
 export const normalizeTauriDialogPaths = (selected: string | string[] | null): string[] => {
   if (typeof selected === 'string') return [selected]
   if (!Array.isArray(selected)) return []
   return selected.filter((path): path is string => typeof path === 'string' && path.length > 0)
 }
 
-export type LoadedTextFile = TextFileSource
-
 interface OpenFolderResult {
   content: string
   errorImages: Map<string, string>
   visionImages: Map<string, string>
   waitFreezesImages: Map<string, string>
-  textFiles: LoadedTextFile[]
   primaryLogFiles: PrimaryLogFile[]
 }
 
@@ -68,12 +61,6 @@ export interface OpenFolderDialogOptions {
   ) => Promise<PrimaryLogSelectionOption[] | null>
 }
 
-const isTextSearchFileName = (name: string) => {
-  const lower = name.toLowerCase()
-  return TEXT_SEARCH_EXTENSIONS.some((ext) => lower.endsWith(ext))
-}
-
-const shouldSkipCollectedTextFile = (name: string) => isPrimaryLogFileName(name)
 const toPosixPath = (value: string) => value.replace(/\\/g, '/')
 
 const isInputResourceLimitError = (error: unknown) =>
@@ -127,27 +114,6 @@ interface WebDirectoryLocation {
   handle: FileSystemDirectoryHandle
   path: string
   depth: number
-}
-
-const normalizeLoadedPath = (rawPath: string, rootPath?: string) => {
-  let normalized = toPosixPath(rawPath)
-  if (rootPath) {
-    const root = toPosixPath(rootPath).replace(/\/+$/, '')
-    const rootLower = root.toLowerCase()
-    const normalizedLower = normalized.toLowerCase()
-    if (normalizedLower === rootLower) {
-      normalized = ''
-    } else if (normalizedLower.startsWith(rootLower + '/')) {
-      normalized = normalized.slice(root.length + 1)
-    }
-  }
-  const lower = normalized.toLowerCase()
-  if (lower.startsWith('debug/')) return normalized
-  const debugIdx = lower.indexOf('/debug/')
-  if (debugIdx >= 0) {
-    return normalized.slice(debugIdx + 1)
-  }
-  return normalized
 }
 
 /**
@@ -464,87 +430,6 @@ async function readVisionImages(
   return imageMap
 }
 
-async function collectTextFilesTauri(
-  rootPath: string,
-  budget: InputResourceBudget,
-): Promise<LoadedTextFile[]> {
-  const result: LoadedTextFile[] = []
-  const seen = new Set<string>()
-  const { readDir, readFile } = await import('@tauri-apps/plugin-fs')
-
-  const walk = async (dirPath: string, depth: number) => {
-    registerInputResourceEntry(budget, dirPath, depth)
-    await assertTauriDirectory(dirPath)
-    const entries = await readDir(dirPath)
-    for (const entry of entries) {
-      const fullPath = joinNativePath(dirPath, entry.name)
-      registerInputResourceEntry(budget, fullPath, depth + 1)
-      if (entry.isDirectory && !entry.isSymlink) {
-        await walk(fullPath, depth + 1)
-        continue
-      }
-      if (!entry.isFile || entry.isSymlink) continue
-      if (!isTextSearchFileName(entry.name)) continue
-      if (shouldSkipCollectedTextFile(entry.name)) continue
-      const path = normalizeLoadedPath(fullPath, rootPath) || entry.name
-      if (seen.has(path)) continue
-      seen.add(path)
-      await chargeTauriRegularFile(fullPath, budget)
-      result.push({
-        path,
-        name: entry.name,
-        loadContent: async () => decodeFileContent(await readFile(fullPath)),
-      })
-    }
-  }
-
-  await walk(rootPath, 0)
-  return result
-}
-
-async function collectTextFilesWeb(
-  root: WebDirectoryLocation,
-  budget: BrowserInputBudget,
-): Promise<LoadedTextFile[]> {
-  const result: LoadedTextFile[] = []
-  const seen = new Set<string>()
-
-  const walk = async (location: WebDirectoryLocation, relativePrefix: string) => {
-    registerInputResourceEntry(budget, location.path, location.depth)
-    for await (const entry of location.handle.values()) {
-      const nextPath = `${location.path}/${entry.name}`
-      const nextRelativePath = relativePrefix ? `${relativePrefix}/${entry.name}` : entry.name
-      registerInputResourceEntry(budget, nextPath, location.depth + 1)
-      if (entry.kind === 'directory') {
-        await walk(
-          {
-            handle: entry as FileSystemDirectoryHandle,
-            path: nextPath,
-            depth: location.depth + 1,
-          },
-          nextRelativePath,
-        )
-        continue
-      }
-      if (!isTextSearchFileName(entry.name)) continue
-      if (shouldSkipCollectedTextFile(entry.name)) continue
-      const path = normalizeLoadedPath(nextRelativePath) || entry.name
-      if (seen.has(path)) continue
-      seen.add(path)
-      const file = await (entry as FileSystemFileHandle).getFile()
-      chargeWebRegularFile(file, nextPath, budget)
-      result.push({
-        path,
-        name: entry.name,
-        loadContent: async () => decodeFileContent(new Uint8Array(await file.arrayBuffer())),
-      })
-    }
-  }
-
-  await walk(root, '')
-  return result
-}
-
 async function listPrimaryLogFilesTauri(
   dirPath: string,
   budget: InputResourceBudget,
@@ -743,20 +628,11 @@ async function openFolderDialogTauri(
       const errorImages = await readErrorImages(debugPath, budget)
       const visionImages = await readVisionImages(debugPath, budget)
       const waitFreezesImages = await readWaitFreezesImages(debugPath, budget)
-      let textFiles: LoadedTextFile[] = []
-      try {
-        textFiles = await collectTextFilesTauri(debugPath, budget)
-      } catch (error) {
-        if (isInputResourceLimitError(error)) throw error
-        console.warn('[文件夹] 收集文本文件失败(Tauri):', error)
-      }
-
       return {
         content: '',
         errorImages,
         visionImages,
         waitFreezesImages,
-        textFiles,
         primaryLogFiles,
       }
     })
@@ -1001,14 +877,6 @@ async function openFolderDialogWeb(
       const errorImageFiles = await readErrorImagesWeb(debugLocation, budget)
       const visionImageFiles = await readVisionImagesWeb(debugLocation, budget)
       const waitFreezesImageFiles = await readWaitFreezesImagesWeb(debugLocation, budget)
-      let textFiles: LoadedTextFile[] = []
-      try {
-        textFiles = await collectTextFilesWeb(debugLocation, budget)
-      } catch (error) {
-        if (isInputResourceLimitError(error)) throw error
-        console.warn('[文件夹] 收集文本文件失败(Web):', error)
-      }
-
       const createdImageMaps: Array<Map<string, string>> = []
       try {
         const errorImages = createWebImageUrlMap(errorImageFiles)
@@ -1022,7 +890,6 @@ async function openFolderDialogWeb(
           errorImages,
           visionImages,
           waitFreezesImages,
-          textFiles,
           primaryLogFiles,
         }
       } catch (error) {

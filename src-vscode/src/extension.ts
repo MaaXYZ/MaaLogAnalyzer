@@ -1266,16 +1266,6 @@ async function handleZipFile(uri: vscode.Uri, operation: LoadOperation): Promise
               primaryLogCount++
               continue
             }
-            if (kind === 'text') {
-              await transfer!.sendFile({
-                kind: 'text',
-                path: normalizedPath,
-                name,
-                bytes,
-              })
-              continue
-            }
-
             const errorKey = parseErrorImageKey(name)
             if (errorKey) {
               await transfer!.sendFile({

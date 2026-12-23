@@ -16,13 +16,11 @@ import {
   type PrimaryLogFile,
 } from './logFileDiscovery'
 import { decodeFileContent } from './textEncoding'
-import type { ExtractedTextFile } from './archiveShared'
 import {
   isNeededFile,
   extractErrorImages,
   extractVisionImages,
   extractWaitFreezesImages,
-  extractSearchTextFiles,
 } from './archiveShared'
 import { createGzipBudget, isGzipLog, openArchiveGzipLog } from './gzipLog'
 import { toExactArrayBuffer } from './logInputSource'
@@ -36,7 +34,6 @@ export interface ArchiveExtractResult {
   errorImages: Map<string, string>
   visionImages: Map<string, string>
   waitFreezesImages: Map<string, string>
-  textFiles: ExtractedTextFile[]
   primaryLogFiles: PrimaryLogFile[]
 }
 
@@ -192,14 +189,12 @@ async function extractSevenZipOrRar(
   const errorImages = extractErrorImages(neededFiles, neededPaths, basePath)
   const visionImages = extractVisionImages(neededFiles, neededPaths, basePath)
   const waitFreezesImages = extractWaitFreezesImages(neededFiles, neededPaths, basePath)
-  const textFiles = extractSearchTextFiles(neededFiles, neededPaths, basePath, decodeFileContent)
 
   return {
     content: '',
     errorImages,
     visionImages,
     waitFreezesImages,
-    textFiles,
     primaryLogFiles,
   }
 }

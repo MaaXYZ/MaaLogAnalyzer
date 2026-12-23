@@ -211,7 +211,7 @@ export interface ArchiveSelection {
   normalizedBasePath: string
 }
 
-export type NeededArchiveEntryKind = 'primary-log' | 'text' | 'image'
+export type NeededArchiveEntryKind = 'primary-log' | 'image'
 
 const integerLimitKeys = [
   'maxVolumes',
@@ -400,8 +400,6 @@ const isPrimaryLogName = (name: string): boolean =>
     name.trim(),
   )
 
-const isSearchTextPath = (path: string): boolean => /\.(?:log|txt|jsonl)$/i.test(path)
-
 export const createArchiveSelection = (
   selectedPaths: Iterable<string>,
   basePath: string,
@@ -434,7 +432,6 @@ export const classifyNeededArchiveEntry = (
 
   const fileName = getArchiveBaseName(relativePath)
   if (isPrimaryLogName(fileName)) return null
-  if (isSearchTextPath(relativePath)) return 'text'
 
   const lower = relativePath.toLowerCase()
   if (

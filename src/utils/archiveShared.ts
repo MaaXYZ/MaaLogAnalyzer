@@ -1,20 +1,9 @@
 import { isPrimaryLogFileName } from './logFileDiscovery'
 import { replaceBlobUrl } from './blobUrlMap'
-import type { TextFileSource } from './textFileSource'
-
-export type ExtractedTextFile = TextFileSource
-
-const SEARCH_TEXT_EXTENSIONS = ['.log', '.txt', '.jsonl'] as const
-
-export const isSearchTextFile = (normalizedPath: string) => {
-  const lower = normalizedPath.toLowerCase()
-  return SEARCH_TEXT_EXTENSIONS.some((ext) => lower.endsWith(ext))
-}
 
 export function isNeededFile(path: string): boolean {
   const lower = path.replace(/\\/g, '/').toLowerCase()
-  if (isSearchTextFile(lower) || isPrimaryLogFileName(lower.slice(lower.lastIndexOf('/') + 1)))
-    return true
+  if (isPrimaryLogFileName(lower.slice(lower.lastIndexOf('/') + 1))) return true
   if ((lower.includes('/on_error/') || lower.startsWith('on_error/')) && lower.endsWith('.png'))
     return true
   if ((lower.includes('/vision/') || lower.startsWith('vision/')) && lower.endsWith('.jpg'))
@@ -138,31 +127,4 @@ export function extractWaitFreezesImages(
   }
 
   return imageMap
-}
-
-export function extractSearchTextFiles(
-  files: Map<string, Uint8Array>,
-  paths: string[],
-  basePath: string,
-  decodeContent: (data: Uint8Array) => string,
-): ExtractedTextFile[] {
-  const textFiles: ExtractedTextFile[] = []
-  const basePrefix = basePath ? `${basePath.toLowerCase()}/` : ''
-  for (const p of paths) {
-    const normalized = p.replace(/\\/g, '/')
-    const lower = normalized.toLowerCase()
-    if (basePrefix && !lower.startsWith(basePrefix)) continue
-    if (!isSearchTextFile(normalized)) continue
-    const name = normalized.substring(normalized.lastIndexOf('/') + 1)
-    if (isPrimaryLogFileName(name)) continue
-    const data = files.get(p)
-    if (!data) continue
-    textFiles.push({
-      path: normalized,
-      name,
-      content: decodeContent(data),
-    })
-  }
-  textFiles.sort((a, b) => a.path.localeCompare(b.path))
-  return textFiles
 }

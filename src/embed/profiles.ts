@@ -11,8 +11,6 @@ export interface EmbedUiProfile {
   showAbout: boolean
   showRealtimeStatus: boolean
   showReloadControls: boolean
-  showTextSearchView: boolean
-  showSplitView: boolean
 }
 
 export interface EmbedProfile {
@@ -31,8 +29,6 @@ const STANDALONE_PROFILE: EmbedProfile = {
     showAbout: true,
     showRealtimeStatus: false,
     showReloadControls: true,
-    showTextSearchView: true,
-    showSplitView: true,
   },
 }
 
@@ -46,8 +42,6 @@ const VSCODE_LAUNCH_PROFILE: EmbedProfile = {
     showAbout: true,
     showRealtimeStatus: true,
     showReloadControls: false,
-    showTextSearchView: false,
-    showSplitView: false,
   },
 }
 

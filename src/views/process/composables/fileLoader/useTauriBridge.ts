@@ -8,9 +8,7 @@ import {
   type TauriArchiveLogs,
 } from '../../../../utils/tauriPrimaryLogs'
 import { chargeTauriRegularFile, normalizeTauriDialogPaths } from '../../../../utils/fileDialog'
-import {
-  createPrimaryLogSelectionOptions,
-} from '../../../../utils/logFileDiscovery'
+import { createPrimaryLogSelectionOptions } from '../../../../utils/logFileDiscovery'
 import {
   releaseTauriArchiveResource,
   type TauriArchiveResourceOwner,
@@ -98,7 +96,6 @@ export const useTauriBridge = (
                 errorImages,
                 visionImages,
                 waitFreezesImages,
-                undefined,
                 opened,
               )
               await archiveResourceOwner.replace(resourceToken)
@@ -118,7 +115,7 @@ export const useTauriBridge = (
             const fileName = anchor.split(/[/\\]/).pop() || 'loaded.log'
             const source = await openTauriPrimaryLog(anchor, fileName, () => readFile(anchor))
             if (!operationGate.isCurrent(generation)) return
-            options.onUploadContent('', undefined, undefined, undefined, undefined, [source])
+            options.onUploadContent('', undefined, undefined, undefined, [source])
           }
         } finally {
           operationGate.finish(generation)
@@ -148,7 +145,6 @@ export const useTauriBridge = (
           result.errorImages,
           result.visionImages,
           result.waitFreezesImages,
-          result.textFiles,
           result.primaryLogFiles,
         )
       }

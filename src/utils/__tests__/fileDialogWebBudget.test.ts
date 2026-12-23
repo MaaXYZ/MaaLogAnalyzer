@@ -75,9 +75,7 @@ describe('Web file picker resource budgets', () => {
     expect(result?.primaryLogFiles).toHaveLength(1)
     expect(result?.primaryLogFiles[0]).toMatchObject({ name: 'maa.log' })
     expect(await result?.primaryLogFiles[0]?.loadContent?.()).toBe('primary')
-    expect(result?.textFiles).toHaveLength(1)
-    expect(result?.textFiles[0]).toMatchObject({ path: 'details.txt', name: 'details.txt' })
-    expect(await result?.textFiles[0]?.loadContent?.()).toBe('auxiliary')
+    expect(result).not.toHaveProperty('textFiles')
   })
 
   it('stops recursive discovery at the shared directory depth limit', async () => {

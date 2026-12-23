@@ -1,5 +1,4 @@
 import type { Ref } from 'vue'
-import type { LoadedTextFile } from '../../utils/fileLoadingHelpers'
 import type { PrimaryLogFile, PrimaryLogSelectionOption } from '../../../../utils/logFileDiscovery'
 
 export interface UseProcessFileLoaderOptions {
@@ -16,7 +15,6 @@ export interface UseProcessFileLoaderOptions {
     errorImages?: Map<string, string>,
     visionImages?: Map<string, string>,
     waitFreezesImages?: Map<string, string>,
-    textFiles?: LoadedTextFile[],
     primaryLogFiles?: PrimaryLogFile[],
   ) => void
   onFileLoadingStart: () => void

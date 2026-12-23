@@ -60,12 +60,12 @@ describe('Web file input generations', () => {
     await firstRun
 
     expect(onUploadContent).toHaveBeenCalledOnce()
-    expect(onUploadContent.mock.calls[0]?.[5]).toHaveLength(1)
-    expect(onUploadContent.mock.calls[0]?.[5]?.[0]).toMatchObject({
+    expect(onUploadContent.mock.calls[0]?.[4]).toHaveLength(1)
+    expect(onUploadContent.mock.calls[0]?.[4]?.[0]).toMatchObject({
       path: 'debug/maa.log',
       name: 'maa.log',
       file: secondFile,
     })
-    expect(await onUploadContent.mock.calls[0]?.[5]?.[0]?.loadContent()).toBe('second')
+    expect(await onUploadContent.mock.calls[0]?.[4]?.[0]?.loadContent()).toBe('second')
   })
 })

@@ -10,7 +10,6 @@ import {
   registerBrowserInputFile,
   registerInputResourceEntry,
 } from '../browserInputBudget'
-import { collectTextFilesFromFiles } from '../../views/process/utils/fileLoadingHelpers'
 
 describe('browser input resource budgets', () => {
   it('counts each File object once across metadata and selected-byte passes', () => {
@@ -66,21 +65,5 @@ describe('browser input resource budgets', () => {
     }).not.toThrow()
     expect(budget.selectedBytes).toBe(0)
     expect(budget.totalPathBytes).toBe(0)
-  })
-
-  it('does not preload primary logs a second time as auxiliary text files', async () => {
-    const primary = new File(['primary'], 'maa.log')
-    const auxiliary = new File(['auxiliary'], 'details.txt')
-    const budget = createBrowserInputBudget()
-
-    const files = await collectTextFilesFromFiles([primary, auxiliary], budget)
-
-    expect(files).toHaveLength(1)
-    expect(files[0]).toMatchObject({
-      path: 'details.txt',
-      name: 'details.txt',
-    })
-    expect(await files[0].loadContent?.()).toBe('auxiliary')
-    expect(budget.selectedBytes).toBe(auxiliary.size)
   })
 })

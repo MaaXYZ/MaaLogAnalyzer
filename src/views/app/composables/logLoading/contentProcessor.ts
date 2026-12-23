@@ -1,4 +1,3 @@
-import { resolveDeferredTargets } from './deferredTargets'
 import type { LogLoadingPipelineOptions, ProcessLogContentParams } from './types'
 import {
   describeNoTaskResult,
@@ -17,9 +16,7 @@ import {
   type ParseWorkerSession,
 } from '../../../../utils/parserWorkerClient'
 import { reviveParsedTaskList } from '../../../../utils/parsedTaskRevival'
-import {
-  materializeWorkerParseInput,
-} from '../../../../utils/logInputSource'
+import { materializeWorkerParseInput } from '../../../../utils/logInputSource'
 import { prepareParserInputs } from '../../../../utils/prepareParserInputs'
 
 // 解析很快时（内置示例日志只要几十毫秒）不要闪一个 0% 的进度弹窗：
@@ -81,9 +78,7 @@ export const createProcessLogContent = (options: LogLoadingPipelineOptions) => {
 
     options.stopRealtimeSession()
     options.parser.resetParsedEvents()
-    // 刻意不在这里 resetAnalysisState()：解析可能失败（选错文件、空文件、编码不对、坏压缩包），
-    // 而失败不该把用户正在看的日志清成 0 个任务。应用层状态（任务列表、选中项、搜索目标、
-    // 错误截图）统一挪到「确实解析出任务之后」再重置，失败时旧数据原样保留。
+    // 解析失败时保留原日志，确认有任务后再重置界面和调试截图。
 
     disposeSession()
     clearParsingModalTimer()
@@ -196,10 +191,6 @@ export const createProcessLogContent = (options: LogLoadingPipelineOptions) => {
         params.errorImages,
         params.visionImages,
         params.waitFreezesImages,
-      )
-      options.setDeferredTextSearchTargets(
-        resolveDeferredTargets(params.content, params.loadedTargets, params.deferredTargets),
-        params.loadedDefaultTargetId,
       )
       options.resetAnalysisState()
       options.applyParsedTasks(parsedTasks, false)

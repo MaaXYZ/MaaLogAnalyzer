@@ -13,8 +13,6 @@ const createOptions = (parser: LogParser): LogLoadingPipelineOptions => ({
   stopRealtimeSession: vi.fn(),
   resetAnalysisState: vi.fn(),
   resetParserDebugAssets: vi.fn(),
-  setDeferredTextSearchTargets: vi.fn(),
-  pickPreferredLogTargetId: vi.fn(() => ''),
   applyParsedTasks: vi.fn(),
   onWarning: vi.fn(),
   onError: vi.fn(),
@@ -35,7 +33,8 @@ describe('createProcessLogContent', () => {
       parseFile: vi.fn(async () => undefined),
       consumeTasks: vi.fn(() => []),
     } as unknown as LogParser
-    const processLogContent = createProcessLogContent(createOptions(parser))
+    const options = createOptions(parser)
+    const processLogContent = createProcessLogContent(options)
     const parseInputs: ParseSourceInput[] = [
       {
         content: 'first',
@@ -53,6 +52,7 @@ describe('createProcessLogContent', () => {
 
     await processLogContent({ content: '', parseInputs })
 
+    expect(options.applyParsedTasks).not.toHaveBeenCalled()
     expect(parser.parseInputs).toHaveBeenCalledWith(
       parseInputs,
       expect.any(Function),
@@ -103,10 +103,30 @@ describe('createProcessLogContent', () => {
 
   it('emits incremental task summaries at each segment boundary and clears them on success', async () => {
     const summariesByBoundary = [
-      [{ task_id: 1, entry: 'FirstTask', status: 'succeeded' as const, start_time: 't1', node_count: 1 }],
       [
-        { task_id: 1, entry: 'FirstTask', status: 'succeeded' as const, start_time: 't1', node_count: 1 },
-        { task_id: 2, entry: 'SecondTask', status: 'succeeded' as const, start_time: 't2', node_count: 2 },
+        {
+          task_id: 1,
+          entry: 'FirstTask',
+          status: 'succeeded' as const,
+          start_time: 't1',
+          node_count: 1,
+        },
+      ],
+      [
+        {
+          task_id: 1,
+          entry: 'FirstTask',
+          status: 'succeeded' as const,
+          start_time: 't1',
+          node_count: 1,
+        },
+        {
+          task_id: 2,
+          entry: 'SecondTask',
+          status: 'succeeded' as const,
+          start_time: 't2',
+          node_count: 2,
+        },
       ],
     ]
     const parser = {
@@ -135,18 +155,17 @@ describe('createProcessLogContent', () => {
     } as unknown as LogParser
 
     const onTaskSummaries = vi.fn()
-    const processLogContent = createProcessLogContent({
-      ...createOptions(parser),
-      onTaskSummaries,
-    })
+    const options = createOptions(parser)
+    const processLogContent = createProcessLogContent({ ...options, onTaskSummaries })
 
     await processLogContent({
       content: '',
       parseInputs: [
-        { content: 'first', sourceKey: 'seg-1', sourcePath: 'seg-1', inputIndex: 0 },
-        { content: 'second', sourceKey: 'seg-2', sourcePath: 'seg-2', inputIndex: 1 },
+        { content: 'first', sourceKey: 'seg-1', sourcePath: 'debug/maafw.log', inputIndex: 0 },
+        { content: 'second', sourceKey: 'seg-2', sourcePath: 'debug/maa.log', inputIndex: 1 },
       ],
     })
+    expect(options.applyParsedTasks).toHaveBeenCalledOnce()
 
     // 起点清空 → 两个分卷边界各发一次 → 成功后清空
     expect(onTaskSummaries.mock.calls.map((call) => (call[0] as unknown[]).length)).toEqual([

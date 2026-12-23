@@ -1,11 +1,7 @@
 import { ref } from 'vue'
 import { toastError, toastInfo, toastWarning } from '../../../../utils/toast'
 import { CANCELLED_LOAD_MESSAGE } from '../../../app/composables/logLoading/loadErrorMessages'
-import {
-  collectTextFilesFromFiles,
-  collectDebugAssetsFromFiles,
-  readDirectoryFiles,
-} from '../../utils/fileLoadingHelpers'
+import { collectDebugAssetsFromFiles, readDirectoryFiles } from '../../utils/fileLoadingHelpers'
 import {
   createPrimaryLogSelectionOptions,
   type FilePrimaryLogFile,
@@ -159,8 +155,6 @@ export const useWebFileInputs = (
           return
         }
 
-        const textFiles = await collectTextFilesFromFiles(scopedFiles, budget)
-        if (!operationGate.isCurrent(generation)) return
         const debugAssets = await collectDebugAssetsFromFiles(scopedFiles, budget)
         if (!operationGate.isCurrent(generation)) {
           revokeDebugAssets(debugAssets)
@@ -171,7 +165,6 @@ export const useWebFileInputs = (
           debugAssets.errorImages,
           debugAssets.visionImages,
           debugAssets.waitFreezesImages,
-          textFiles,
           primaryLogFiles,
         )
       })
@@ -252,8 +245,6 @@ export const useWebFileInputs = (
           return
         }
 
-        const textFiles = await collectTextFilesFromFiles(scopedFiles, budget)
-        if (!operationGate.isCurrent(generation)) return
         const debugAssets = await collectDebugAssetsFromFiles(scopedFiles, budget)
         if (!operationGate.isCurrent(generation)) {
           revokeDebugAssets(debugAssets)
@@ -264,7 +255,6 @@ export const useWebFileInputs = (
           debugAssets.errorImages,
           debugAssets.visionImages,
           debugAssets.waitFreezesImages,
-          textFiles,
           primaryLogFiles,
         )
       })

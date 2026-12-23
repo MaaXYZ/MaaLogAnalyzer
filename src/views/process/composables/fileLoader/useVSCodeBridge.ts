@@ -1,11 +1,9 @@
 import { onMounted, onUnmounted } from 'vue'
-import type { LoadedTextFile } from '../../utils/fileLoadingHelpers'
 import type { FilePrimaryLogFile, LoadedPrimaryLogFile } from '../../../../utils/logFileDiscovery'
 import type { UseProcessFileLoaderOptions } from './types'
 import { InputResourceLimitError } from '../../../../utils/browserInputBudget'
 import { replaceBlobUrl, revokeBlobUrlMap } from '../../../../utils/blobUrlMap'
 import { createPrimaryFileSource } from '../../../../utils/gzipLog'
-import { decodeFileContent } from '../../../../utils/textEncoding'
 
 export interface VSCodeBridgePayload {
   type: string
@@ -13,7 +11,6 @@ export interface VSCodeBridgePayload {
   archives?: Array<{ name: string; base64: string }>
   selectedPaths?: string[]
   primaryLogFiles?: LoadedPrimaryLogFile[]
-  textFiles?: LoadedTextFile[]
   errorImages?: Array<{ key: string; base64?: string; url?: string }>
   visionImages?: Array<{ key: string; base64?: string; url?: string }>
   waitFreezesImages?: Array<{ key: string; base64?: string; url?: string }>
@@ -98,10 +95,10 @@ const decodeImageEntries = (
   }
 }
 
-const decodeLoadedTextEntries = <T extends LoadedTextFile>(
+const decodePrimaryLogFiles = (
   value: unknown,
   label: string,
-): T[] | undefined => {
+): LoadedPrimaryLogFile[] | undefined => {
   if (value == null) return undefined
   if (!Array.isArray(value)) throw new InputResourceLimitError(`${label} 格式无效`)
   return value.map((candidate, index) => {
@@ -109,7 +106,7 @@ const decodeLoadedTextEntries = <T extends LoadedTextFile>(
     const path = asString(entry.path, `${label}[${index}].path`)
     const name = asString(entry.name, `${label}[${index}].name`)
     const content = asString(entry.content, `${label}[${index}].content`)
-    return { path, name, content } as T
+    return { path, name, content }
   })
 }
 
@@ -161,11 +158,7 @@ export const handleVSCodeLoadFilePayload = (
   const createdImageMaps: Array<Map<string, string>> = []
   let adopted = false
   try {
-    const primaryLogFiles = decodeLoadedTextEntries<LoadedPrimaryLogFile>(
-      message.primaryLogFiles,
-      'primaryLogFiles',
-    )
-    const textFiles = decodeLoadedTextEntries<LoadedTextFile>(message.textFiles, 'textFiles')
+    const primaryLogFiles = decodePrimaryLogFiles(message.primaryLogFiles, 'primaryLogFiles')
     const errorImages = decodeImageEntries(message.errorImages, 'image/png', 'errorImages')
     createdImageMaps.push(errorImages)
     const visionImages = decodeImageEntries(message.visionImages, 'image/jpeg', 'visionImages')
@@ -176,14 +169,7 @@ export const handleVSCodeLoadFilePayload = (
       'waitFreezesImages',
     )
     createdImageMaps.push(waitFreezesImages)
-    options.onUploadContent(
-      content,
-      errorImages,
-      visionImages,
-      waitFreezesImages,
-      textFiles,
-      primaryLogFiles,
-    )
+    options.onUploadContent(content, errorImages, visionImages, waitFreezesImages, primaryLogFiles)
     adopted = true
     return true
   } finally {
@@ -201,7 +187,7 @@ type VSCodeByteTransferAck = {
   error?: string
 }
 
-type IncomingFileKind = 'primary' | 'text' | 'image'
+type IncomingFileKind = 'primary' | 'image'
 
 interface IncomingByteFile {
   kind: IncomingFileKind
@@ -217,7 +203,6 @@ interface IncomingByteFile {
 interface IncomingByteTransfer {
   currentFile?: IncomingByteFile
   primaryLogFiles: FilePrimaryLogFile[]
-  textFiles: LoadedTextFile[]
   errorImages: Map<string, string>
   visionImages: Map<string, string>
   waitFreezesImages: Map<string, string>
@@ -318,7 +303,6 @@ export const createVSCodeByteTransferHandler = (
         options.onFileLoadingStart()
         const transfer: IncomingByteTransfer = {
           primaryLogFiles: [],
-          textFiles: [],
           errorImages: new Map(),
           visionImages: new Map(),
           waitFreezesImages: new Map(),
@@ -336,7 +320,7 @@ export const createVSCodeByteTransferHandler = (
         if (transfer.currentFile)
           throw new InputResourceLimitError('上一个 VS Code 字节文件尚未结束')
         const kind = asString(message.kind, 'kind') as IncomingFileKind
-        if (!['primary', 'text', 'image'].includes(kind)) {
+        if (!['primary', 'image'].includes(kind)) {
           throw new InputResourceLimitError('VS Code 字节文件类型无效')
         }
         const path = asString(message.path, 'path')
@@ -367,7 +351,6 @@ export const createVSCodeByteTransferHandler = (
           transfer.errorImages,
           transfer.visionImages,
           transfer.waitFreezesImages,
-          transfer.textFiles.length > 0 ? transfer.textFiles : undefined,
           transfer.primaryLogFiles,
         )
         acknowledge(transferId, sequence)
@@ -401,12 +384,6 @@ export const createVSCodeByteTransferHandler = (
         if (file.kind === 'primary') {
           const source = new File([blob], file.name, { type: 'text/plain' })
           transfer.primaryLogFiles.push(createPrimaryFileSource(file.path, source))
-        } else if (file.kind === 'text') {
-          transfer.textFiles.push({
-            path: file.path,
-            name: file.name,
-            loadContent: async () => decodeFileContent(new Uint8Array(await blob.arrayBuffer())),
-          })
         } else {
           const imageKey = file.imageKey
           if (!imageKey) throw new InputResourceLimitError('VS Code 图片分块缺少键')

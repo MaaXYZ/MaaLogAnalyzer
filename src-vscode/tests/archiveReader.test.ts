@@ -170,7 +170,7 @@ describe('VS Code archive reader budgets', () => {
     )
   })
 
-  it('only inflates selected logs and same-group searchable/debug entries', async () => {
+  it('only inflates selected logs and same-group debug images', async () => {
     const archive = makeZip({
       'debug/maa.log': 'selected log',
       'debug/sub/maa.log': 'different-group primary log',
@@ -195,7 +195,6 @@ describe('VS Code archive reader budgets', () => {
     expect(consumed.sort()).toEqual([
       'debug/maa.log',
       'debug/on_error/2026.01.01-00.00.00.001_Node.png',
-      'debug/report.txt',
     ])
     expect(readVolume).toHaveBeenCalledTimes(2)
   })

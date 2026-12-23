@@ -46,7 +46,7 @@ describe('analyzer panel readiness', () => {
     readiness.markReady()
     await loading
     expect(onUploadContent).toHaveBeenCalledOnce()
-    const primaryLogFiles = onUploadContent.mock.calls[0][5]
+    const primaryLogFiles = onUploadContent.mock.calls[0][4]
     expect(await primaryLogFiles[0].loadContent()).toBe('folder log')
     receiver.dispose()
     readiness.dispose()

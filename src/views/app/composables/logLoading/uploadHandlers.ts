@@ -1,8 +1,6 @@
-import type { LoadedTextFile } from '../../../../utils/fileDialog'
 import { toastInfo } from '../../../../utils/toast'
 import {
   createPrimaryLogParseInputs,
-  getPrimaryLogContentLoader,
   type PrimaryLogFile,
   type PrimaryLogSelectionOption,
 } from '../../../../utils/logFileDiscovery'
@@ -20,64 +18,13 @@ import {
 } from './loadErrorMessages'
 import type { LogLoadingPipelineOptions } from './types'
 import type { ProcessLogContentParams } from './types'
-import type { DeferredTextSearchTarget, TextSearchLoadedTarget } from '../useTextSearchTargets'
-import { getTextFileContentLoader } from '../../../../utils/textFileSource'
-import { readGzipSortSample } from '../../../../utils/prepareParserInputs'
 import { ArchiveLimitError } from '../../../../utils/archiveLimits'
 import { isGzipLog, expandGzipFile } from '../../../../utils/gzipLog'
-import { decodeFileContent } from '../../../../utils/textEncoding'
 
 interface CreateUploadHandlersOptions {
   pipeline: LogLoadingPipelineOptions
   processLogContent: (params: ProcessLogContentParams) => Promise<void>
 }
-
-const createDeferredTargetsFromTextFiles = (
-  content: string,
-  textFiles?: LoadedTextFile[],
-  primaryLogFiles?: PrimaryLogFile[],
-): DeferredTextSearchTarget[] => {
-  const primaryPaths = new Set((primaryLogFiles ?? []).map((file) => file.path))
-  const primaryTargets: DeferredTextSearchTarget[] = (primaryLogFiles ?? []).map((file, index) => ({
-    id: `loaded:primary:${index}:${file.path}`,
-    label: file.path || file.name,
-    fileName: file.name,
-    loadContent: getPrimaryLogContentLoader(file),
-    loadSortSample:
-      'file' in file && isGzipLog(file.file.name) ? () => readGzipSortSample(file.file) : undefined,
-  }))
-  const explicitTargets: DeferredTextSearchTarget[] = (textFiles ?? [])
-    .filter((file) => !primaryPaths.has(file.path))
-    .map((file, index) => ({
-      id: `loaded:text:${index}:${file.path}`,
-      label: file.path || file.name,
-      fileName: file.name,
-      loadContent: getTextFileContentLoader(file),
-    }))
-  if (primaryTargets.length > 0) return [...primaryTargets, ...explicitTargets]
-  if (explicitTargets.length > 0) return explicitTargets
-  return [
-    {
-      id: 'loaded:content',
-      label: 'loaded.log',
-      fileName: 'loaded.log',
-      loadContent: async () => content,
-    },
-  ]
-}
-
-const pickPreferredDeferredTargetId = (
-  pipeline: LogLoadingPipelineOptions,
-  targets: DeferredTextSearchTarget[],
-): string =>
-  pipeline.pickPreferredLogTargetId(
-    targets.map((target): TextSearchLoadedTarget => ({
-      id: target.id,
-      label: target.label,
-      fileName: target.fileName,
-      content: '',
-    })),
-  )
 
 export const createLogLoadingUploadHandlers = (options: CreateUploadHandlersOptions) => {
   const { pipeline, processLogContent } = options
@@ -127,12 +74,6 @@ export const createLogLoadingUploadHandlers = (options: CreateUploadHandlersOpti
             return
           }
 
-          const deferredTargets = createDeferredTargetsFromTextFiles(
-            result.content,
-            result.textFiles,
-            result.primaryLogFiles,
-          )
-          const defaultTargetId = pickPreferredDeferredTargetId(pipeline, deferredTargets)
           pipeline.onFileLoadingEnd?.()
           fileLoadingActive = false
           await processLogContent({
@@ -145,8 +86,6 @@ export const createLogLoadingUploadHandlers = (options: CreateUploadHandlersOpti
             errorImages: result.errorImages,
             visionImages: result.visionImages,
             waitFreezesImages: result.waitFreezesImages,
-            deferredTargets,
-            loadedDefaultTargetId: defaultTargetId,
           })
         } finally {
           if (fileLoadingActive) {
@@ -192,15 +131,6 @@ export const createLogLoadingUploadHandlers = (options: CreateUploadHandlersOpti
             inputIndex: 0,
           },
         ],
-        loadedDefaultTargetId: 'loaded:single',
-        deferredTargets: [
-          {
-            id: 'loaded:single',
-            label: fileName,
-            fileName,
-            loadContent: async () => decodeFileContent(new Uint8Array(await file.arrayBuffer())),
-          },
-        ],
       })
     } catch (error) {
       // 底层错误的英文原文（如 invalid zip data）只留在 console 供排障，界面给中文结论 + 下一步。
@@ -220,7 +150,6 @@ export const createLogLoadingUploadHandlers = (options: CreateUploadHandlersOpti
     errorImages?: Map<string, string>,
     visionImages?: Map<string, string>,
     waitFreezesImages?: Map<string, string>,
-    textFiles?: LoadedTextFile[],
     primaryLogFiles?: PrimaryLogFile[],
   ) => {
     if (pipeline.loading.value) {
@@ -229,12 +158,6 @@ export const createLogLoadingUploadHandlers = (options: CreateUploadHandlersOpti
     }
     pipeline.loading.value = true
     try {
-      const deferredTargets = createDeferredTargetsFromTextFiles(
-        content,
-        textFiles,
-        primaryLogFiles,
-      )
-      const defaultTargetId = pickPreferredDeferredTargetId(pipeline, deferredTargets)
       await processLogContent({
         content,
         parseInputs:
@@ -245,8 +168,6 @@ export const createLogLoadingUploadHandlers = (options: CreateUploadHandlersOpti
         errorImages,
         visionImages,
         waitFreezesImages,
-        deferredTargets,
-        loadedDefaultTargetId: defaultTargetId,
       })
     } catch (error) {
       console.error('[log-loading] 读取内容失败', error)

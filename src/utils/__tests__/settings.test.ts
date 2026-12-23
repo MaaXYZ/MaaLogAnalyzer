@@ -21,10 +21,6 @@ describe('settings persistence validation', () => {
         showNotRecognizedNodes: false,
         defaultCollapseRecognition: 'false',
         displayMode: 'grid',
-        flowchartEdgeStyle: 'curved',
-        flowchartEdgeFlowEnabled: false,
-        flowchartPlaybackIntervalMs: -1,
-        flowchartFocusZoom: 100,
         unknownField: 'ignored',
       }),
     )
@@ -35,10 +31,6 @@ describe('settings persistence validation', () => {
       showNotRecognizedNodes: false,
       defaultCollapseRecognition: false,
       displayMode: 'tree',
-      flowchartEdgeStyle: 'orthogonal',
-      flowchartEdgeFlowEnabled: false,
-      flowchartPlaybackIntervalMs: 900,
-      flowchartFocusZoom: 1,
     })
     expect('unknownField' in getSettings()).toBe(false)
   })
@@ -55,21 +47,15 @@ describe('settings persistence validation', () => {
     const settings = getSettings()
     Object.assign(settings, {
       displayMode: 'invalid',
-      flowchartPlaybackIntervalMs: Number.POSITIVE_INFINITY,
-      flowchartFocusZoom: 0,
     })
 
     saveSettings(settings)
 
     expect(settings).toMatchObject({
       displayMode: 'tree',
-      flowchartPlaybackIntervalMs: 900,
-      flowchartFocusZoom: 1,
     })
     expect(JSON.parse(values.get(SETTINGS_KEY)!)).toMatchObject({
       displayMode: 'tree',
-      flowchartPlaybackIntervalMs: 900,
-      flowchartFocusZoom: 1,
     })
   })
 })

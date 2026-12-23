@@ -1,6 +1,6 @@
 export const WEBVIEW_BYTE_TRANSFER_CHUNK_BYTES = 4 * 1024 * 1024
 
-export type WebviewByteTransferFileKind = 'primary' | 'text' | 'image'
+export type WebviewByteTransferFileKind = 'primary' | 'image'
 
 export interface WebviewByteTransferFile {
   kind: WebviewByteTransferFileKind
