@@ -17,40 +17,36 @@ const groups: HotkeyHelpGroup[] = [
   {
     title: '通用',
     items: [
-      { keys: ['?'], label: '打开本帮助（Esc 关闭）' },
-      { keys: ['1', '…', '5'], label: '切换视图（顺序同顶栏标签）' },
-      { keys: ['Esc'], label: '关闭浮层 / 清除筛选与搜索' },
-    ],
-  },
-  {
-    title: '日志分析',
-    items: [
+      { keys: ['?'], label: '打开快捷键帮助' },
       { keys: ['[', ']'], label: '上一个 / 下一个任务' },
-      { keys: ['j', '↓'], label: '下一个节点' },
-      { keys: ['k', '↑'], label: '上一个节点' },
-      { keys: ['f'], label: '只看失败 / 仅异常' },
-      { keys: ['n', 'Shift+n'], label: '下一个 / 上一个搜索命中' },
-      { keys: ['Enter', 'Shift+Enter'], label: '在节点搜索框里跳下一处 / 上一处' },
+      { keys: ['Esc'], label: '关闭当前弹窗或抽屉' },
     ],
   },
   {
-    title: '文本搜索',
-    items: [{ keys: ['n', 'Shift+n'], label: '下一个 / 上一个命中' }],
+    title: '执行时间轴',
+    items: [
+      { keys: ['←', 'k', '↑'], label: '上一项' },
+      { keys: ['→', 'j', '↓'], label: '下一项' },
+      { keys: ['Home', 'End'], label: '当前结果的第一项 / 最后一项' },
+      { keys: ['f'], label: '展开搜索与筛选，切换「仅看异常」' },
+    ],
   },
   {
-    title: '流程图',
-    items: [{ keys: ['Esc'], label: '关闭节点弹窗' }],
+    title: '时间轴搜索',
+    items: [
+      { keys: ['n', 'Shift+n'], label: '有搜索词时，下一处 / 上一处匹配' },
+      { keys: ['Enter', 'Shift+Enter'], label: '在搜索框中立即搜索并跳下一处 / 上一处' },
+      { keys: ['Esc'], label: '依次取消异常筛选、清空搜索词、关闭搜索' },
+    ],
   },
 ]
 
 const show = ref(false)
 
-// ? 打开/关闭。多数键盘布局上 ? 是 Shift+/，但保留一个不按 Shift 的绑定，
-// 让以 ? 为直接键位的布局也能用；输入框里打 ? 时正常输入（不抢键）。
 useHotkeys({
   bindings: () => [
-    { key: '?', shift: true, run: () => (show.value = !show.value) },
-    { key: '?', shift: false, run: () => (show.value = !show.value) },
+    { key: '?', shift: true, ignoreRepeat: true, run: () => (show.value = true) },
+    { key: '?', shift: false, ignoreRepeat: true, run: () => (show.value = true) },
   ],
 })
 </script>
@@ -60,19 +56,20 @@ useHotkeys({
     v-model:show="show"
     preset="card"
     title="快捷键"
-    style="width: 460px; max-width: 92vw"
+    style="width: 560px; max-width: 92vw; max-height: 90dvh; overflow-y: auto"
     :bordered="false"
   >
     <n-flex vertical style="gap: 14px">
       <n-text depth="3" style="font-size: 12px">
-        j / k 走"最后操作过的那个列表"：在节点导航里按导航列表顺序，否则按时间线顺序。
+        导航按当前时间轴结果移动，识别与 Focus 筛选同样适用，到首尾不循环。
+        输入框、下拉框和弹窗内不触发导航快捷键；搜索框内可用 Enter 和 Esc。
       </n-text>
       <div v-for="group in groups" :key="group.title" class="hotkey-group">
-        <div class="hotkey-group-title">{{ group.title }}</div>
+        <h3 class="hotkey-group-title">{{ group.title }}</h3>
         <div v-for="item in group.items" :key="item.label" class="hotkey-row">
           <span class="hotkey-keys">
             <template v-for="(key, index) in item.keys" :key="key">
-              <span class="hotkey-key">{{ key }}</span>
+              <kbd class="hotkey-key">{{ key }}</kbd>
               <span v-if="index < item.keys.length - 1" class="hotkey-sep">/</span>
             </template>
           </span>
@@ -94,7 +91,7 @@ useHotkeys({
   font-size: 12px;
   font-weight: 600;
   opacity: 0.75;
-  margin-bottom: 2px;
+  margin: 0 0 2px;
 }
 
 .hotkey-row {
@@ -108,7 +105,7 @@ useHotkeys({
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  min-width: 128px;
+  min-width: 160px;
 }
 
 .hotkey-key {
@@ -130,5 +127,11 @@ useHotkeys({
 .hotkey-label {
   font-size: 12px;
   opacity: 0.85;
+}
+@media (max-width: 520px) {
+  .hotkey-row {
+    flex-direction: column;
+    gap: 2px;
+  }
 }
 </style>

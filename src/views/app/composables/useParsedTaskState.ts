@@ -9,15 +9,12 @@ interface UseParsedTaskStateOptions {
   selectedFlowItemId: Ref<string | null>
   hasFlowItemId: (node: NodeInfo, flowItemId: string | null) => boolean
   resetSelectionState: () => void
-  refreshAvailableTaskIds: () => void
-  resetAvailableTaskIds: () => void
 }
 
 export const useParsedTaskState = (options: UseParsedTaskStateOptions) => {
   const resetAnalysisState = () => {
     options.tasks.value = []
     options.resetSelectionState()
-    options.resetAvailableTaskIds()
   }
 
   const applyParsedTasks = (nextTasks: TaskInfo[], preserveSelection: boolean) => {
@@ -26,7 +23,6 @@ export const useParsedTaskState = (options: UseParsedTaskStateOptions) => {
     const prevSelectedFlowItemId = preserveSelection ? options.selectedFlowItemId.value : null
 
     options.tasks.value = nextTasks
-    options.refreshAvailableTaskIds()
 
     if (nextTasks.length === 0) {
       options.resetSelectionState()

@@ -1,21 +1,13 @@
-import { computed, h, ref, watch } from 'vue'
-import {
-  FileSearchOutlined,
-  BarChartOutlined,
-  ColumnHeightOutlined,
-  DashboardOutlined,
-  ApartmentOutlined,
-} from '@vicons/antd'
+import { ref, watch } from 'vue'
 import { resolveEmbedProfile } from '../../../embed/profiles'
 import { EMBED_MODE_VSCODE_LAUNCH, parseEmbedMode } from '../../../utils/embedMode'
 import { APP_LAYOUT_STORAGE_KEY, layoutResetGeneration } from '../../../utils/layoutPersistence'
 import { useIsCompactDesktop } from '../../../composables/useIsCompactDesktop'
 
-type ViewMode = 'analysis' | 'search' | 'statistics' | 'flowchart' | 'split'
+const DEFAULT_ANALYSIS_SPLIT = 0.72
 
 interface AppLayoutState {
   analysisSplitSize?: number
-  splitVerticalSize?: number
 }
 
 const clampLayoutValue = (value: unknown, min: number, max: number, fallback: number) => {
@@ -55,58 +47,7 @@ export const useAppViewState = () => {
     embedProfile.ui.autoStartTutorial && !isEmbeddedContext && !hasEmbedQueryFlag
   const showRealtimeStatus = embedProfile.ui.showRealtimeStatus
   const showReloadControls = embedProfile.ui.showReloadControls
-  const showTextSearchView = embedProfile.ui.showTextSearchView
-  const showSplitView = embedProfile.ui.showSplitView
   const appEmbedMode = embedProfile.mode
-
-  const allViewModeOptions = [
-    {
-      label: '日志分析',
-      key: 'analysis' as ViewMode,
-      icon: () => h(BarChartOutlined),
-    },
-    {
-      label: '文本搜索',
-      key: 'search' as ViewMode,
-      icon: () => h(FileSearchOutlined),
-    },
-    {
-      label: '运行统计',
-      key: 'statistics' as ViewMode,
-      icon: () => h(DashboardOutlined),
-    },
-    {
-      label: '流程图',
-      key: 'flowchart' as ViewMode,
-      icon: () => h(ApartmentOutlined),
-    },
-    {
-      label: '分屏模式',
-      key: 'split' as ViewMode,
-      icon: () => h(ColumnHeightOutlined),
-    },
-  ]
-
-  const viewMode = ref<ViewMode>('analysis')
-
-  const isViewModeEnabled = (mode: ViewMode): boolean => {
-    if (mode === 'search') return showTextSearchView
-    if (mode === 'split') return showSplitView
-    return true
-  }
-
-  const viewModeOptions = computed(() =>
-    allViewModeOptions.filter((option) => isViewModeEnabled(option.key)),
-  )
-
-  const currentViewLabel = computed(() => {
-    const option = allViewModeOptions.find((opt) => opt.key === viewMode.value)
-    return option?.label || '视图'
-  })
-
-  const handleViewModeSelect = (key: string) => {
-    viewMode.value = key as ViewMode
-  }
 
   const appLayoutState = readAppLayoutState()
   // 紧凑桌面（<=1100px）下四列装不下：首次进入就把详情面板收起，宽度还给节点卡片区。
@@ -114,11 +55,12 @@ export const useAppViewState = () => {
   const { isCompactDesktop } = useIsCompactDesktop()
   const compactDesktopOnEntry = isCompactDesktop.value
   const splitSize = ref(
-    compactDesktopOnEntry ? 1 : clampLayoutValue(appLayoutState.analysisSplitSize, 0.4, 1, 0.65),
+    compactDesktopOnEntry
+      ? 1
+      : clampLayoutValue(appLayoutState.analysisSplitSize, 0.4, 1, DEFAULT_ANALYSIS_SPLIT),
   )
-  const splitVerticalSize = ref(clampLayoutValue(appLayoutState.splitVerticalSize, 0.2, 0.8, 0.5))
   const detailViewCollapsed = ref(compactDesktopOnEntry)
-  const detailViewSavedSize = ref(0.6)
+  const detailViewSavedSize = ref(compactDesktopOnEntry ? 0.66 : DEFAULT_ANALYSIS_SPLIT)
 
   const toggleDetailView = () => {
     if (detailViewCollapsed.value) {
@@ -138,28 +80,17 @@ export const useAppViewState = () => {
     }
   }
 
-  watch(
-    [splitSize, detailViewCollapsed, splitVerticalSize],
-    ([currentSplitSize, collapsed, currentVerticalSize]) => {
-      const prev = readAppLayoutState()
-      const next: AppLayoutState = {
-        ...prev,
-        splitVerticalSize: clampLayoutValue(currentVerticalSize, 0.2, 0.8, 0.5),
-      }
-
-      if (!collapsed) {
-        next.analysisSplitSize = clampLayoutValue(currentSplitSize, 0.4, 1, 0.65)
-      }
-
-      saveAppLayoutState(next)
-    },
-  )
+  watch([splitSize, detailViewCollapsed], ([currentSplitSize, collapsed]) => {
+    if (collapsed) return
+    saveAppLayoutState({
+      analysisSplitSize: clampLayoutValue(currentSplitSize, 0.4, 1, DEFAULT_ANALYSIS_SPLIT),
+    })
+  })
 
   watch(layoutResetGeneration, () => {
-    splitSize.value = 0.65
-    splitVerticalSize.value = 0.5
+    splitSize.value = DEFAULT_ANALYSIS_SPLIT
     detailViewCollapsed.value = false
-    detailViewSavedSize.value = 0.6
+    detailViewSavedSize.value = DEFAULT_ANALYSIS_SPLIT
   })
 
   return {
@@ -168,15 +99,8 @@ export const useAppViewState = () => {
     tutorialAutoStartEnabled,
     showRealtimeStatus,
     showReloadControls,
-    showTextSearchView,
-    showSplitView,
     appEmbedMode,
-    viewMode,
-    viewModeOptions,
-    currentViewLabel,
-    handleViewModeSelect,
     splitSize,
-    splitVerticalSize,
     detailViewCollapsed,
     toggleDetailView,
     ensureDetailViewExpanded,

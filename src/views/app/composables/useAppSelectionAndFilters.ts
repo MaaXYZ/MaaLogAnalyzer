@@ -19,7 +19,6 @@ interface UseAppSelectionAndFiltersOptions {
 export const useAppSelectionAndFilters = (options: UseAppSelectionAndFiltersOptions) => {
   const {
     showTaskDrawer,
-    showDetailDrawer,
     showAboutModal,
     showSettingsModal,
     showFileLoadingModal,
@@ -27,7 +26,6 @@ export const useAppSelectionAndFilters = (options: UseAppSelectionAndFiltersOpti
     modalWidthSmall,
     handleFileLoadingStart,
     handleFileLoadingEnd,
-    openMobileDetailDrawer,
   } = useAppUiState({
     isMobile: options.isMobile,
   })
@@ -47,10 +45,7 @@ export const useAppSelectionAndFilters = (options: UseAppSelectionAndFiltersOpti
     pendingScrollNodeId: options.pendingScrollNodeId,
     buildNodeFlowItems: options.buildNodeFlowItems,
     buildNodeRecognitionFlowItems: options.buildNodeRecognitionFlowItems,
-    afterSelect: () => {
-      options.afterSelect?.()
-      openMobileDetailDrawer()
-    },
+    afterSelect: options.afterSelect,
   })
 
   const handleMobileSelectTask = (task: TaskInfo) => {
@@ -59,8 +54,6 @@ export const useAppSelectionAndFilters = (options: UseAppSelectionAndFiltersOpti
   }
 
   const filteredTasks = computed(() => options.tasks.value)
-  const refreshAvailableTaskIds = () => {}
-  const resetAvailableTaskIds = () => {}
 
   const { resetAnalysisState, applyParsedTasks } = useParsedTaskState({
     tasks: options.tasks,
@@ -69,8 +62,6 @@ export const useAppSelectionAndFilters = (options: UseAppSelectionAndFiltersOpti
     selectedFlowItemId: options.selectedFlowItemId,
     hasFlowItemId,
     resetSelectionState,
-    refreshAvailableTaskIds,
-    resetAvailableTaskIds,
   })
 
   return {
@@ -80,7 +71,6 @@ export const useAppSelectionAndFilters = (options: UseAppSelectionAndFiltersOpti
     handleSelectRecognition,
     handleSelectFlowItem,
     showTaskDrawer,
-    showDetailDrawer,
     showAboutModal,
     showSettingsModal,
     showFileLoadingModal,
@@ -90,8 +80,6 @@ export const useAppSelectionAndFilters = (options: UseAppSelectionAndFiltersOpti
     handleFileLoadingEnd,
     handleMobileSelectTask,
     filteredTasks,
-    refreshAvailableTaskIds,
-    resetAvailableTaskIds,
     resetAnalysisState,
     applyParsedTasks,
   }

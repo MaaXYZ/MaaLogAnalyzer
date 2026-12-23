@@ -6,7 +6,6 @@ interface UseAppUiStateOptions {
 
 export const useAppUiState = (options: UseAppUiStateOptions) => {
   const showTaskDrawer = ref(false)
-  const showDetailDrawer = ref(false)
   const showAboutModal = ref(false)
   const showSettingsModal = ref(false)
   const showFileLoadingModal = ref(false)
@@ -25,15 +24,8 @@ export const useAppUiState = (options: UseAppUiStateOptions) => {
     showFileLoadingModal.value = false
   }
 
-  const openMobileDetailDrawer = () => {
-    if (options.isMobile.value) {
-      showDetailDrawer.value = true
-    }
-  }
-
   return {
     showTaskDrawer,
-    showDetailDrawer,
     showAboutModal,
     showSettingsModal,
     showFileLoadingModal,
@@ -41,6 +33,5 @@ export const useAppUiState = (options: UseAppUiStateOptions) => {
     modalWidthSmall,
     handleFileLoadingStart,
     handleFileLoadingEnd,
-    openMobileDetailDrawer,
   }
 }

@@ -70,7 +70,7 @@ const taskMetaLine = (task: TaskInfo): string =>
 
 <template>
   <n-drawer :show="show" placement="left" :width="280" @update:show="handleUpdateShow">
-    <n-drawer-content title="任务列表">
+    <n-drawer-content title="任务列表" closable>
       <n-scrollbar style="height: 100%">
         <n-list hoverable clickable :style="accentStyle">
           <template v-for="group in taskGroups" :key="group.id">
@@ -87,6 +87,10 @@ const taskMetaLine = (task: TaskInfo): string =>
               <n-list-item
                 v-for="entry in group.items"
                 :key="buildTaskIdentity(entry.task)"
+                tabindex="0"
+                :aria-current="isSelectedTask(entry.task) ? 'true' : undefined"
+                @keydown.enter.prevent="handleSelectTask(entry.task)"
+                @keydown.space.prevent="handleSelectTask(entry.task)"
                 @click="handleSelectTask(entry.task)"
                 :class="{ 'task-list-item-selected': isSelectedTask(entry.task) }"
                 :style="{

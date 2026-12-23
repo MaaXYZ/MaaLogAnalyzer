@@ -44,15 +44,6 @@ const showModel = computed({
 
       <n-card size="small" :bordered="true">
         <n-flex vertical style="gap: 10px">
-          <n-text strong>项目与技术栈</n-text>
-          <n-flex wrap style="gap: 8px">
-            <n-tag type="info">Vue 3</n-tag>
-            <n-tag type="info">TypeScript</n-tag>
-            <n-tag type="info">Naive UI</n-tag>
-            <n-tag type="info">Vite</n-tag>
-            <n-tag v-if="!props.isVscodeLaunchEmbed" type="info">Tauri</n-tag>
-            <n-tag v-else type="success">VS Code Webview</n-tag>
-          </n-flex>
           <n-button
             text
             tag="a"
@@ -66,10 +57,7 @@ const showModel = computed({
             </template>
             GitHub: Maa Log Analyzer
           </n-button>
-          <n-text depth="3" style="font-size: 12px">
-            键盘快捷键：按 ? 查看（[ / ] 切任务、j / k 上下节点、n / Shift+n 跳搜索命中、1–5
-            切视图、Esc 关闭浮层）
-          </n-text>
+          <n-text depth="3" style="font-size: 12px"> 键盘快捷键：按 ? 查看完整说明。 </n-text>
         </n-flex>
       </n-card>
 
@@ -77,7 +65,7 @@ const showModel = computed({
         <n-flex vertical style="gap: 10px">
           <n-text strong>快速开始</n-text>
           <n-text depth="3" style="font-size: 13px"
-            >首次使用建议先跑一遍新手教程，了解大致功能。</n-text
+            >了解如何定位问题、查看执行证据。</n-text
           >
           <n-button
             data-tour="about-start-tutorial"

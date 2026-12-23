@@ -1,7 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 import { version } from '../../../../package.json'
 import { getErrorMessage } from '../../../utils/errorHandler'
-import { useHotkeys } from '../../../composables/useHotkeys'
 import { useIsMobile } from '../../../composables/useIsMobile'
 import {
   buildNodeFlowItems,
@@ -13,15 +12,11 @@ import { LogParser } from '@windsland52/maa-log-parser'
 import { BRIDGE_THEME_UPDATED_EVENT } from '../../../utils/bridgeEvents'
 import { isVSCode } from '../../../utils/platform'
 import { useHostFileMessageReceiver } from '../../process/composables/fileLoader/useVSCodeBridge'
-import { useTextSearchTargets } from './useTextSearchTargets'
-import { useTextSearchBridge } from './useTextSearchBridge'
-import { provideTextSearchSharedViewModel } from '../../textSearch/composables/viewModel/sharedModel'
 import { useAppViewState } from './useAppViewState'
 import { useAppSelectionAndFilters } from './useAppSelectionAndFilters'
 import { useParserDebugAssets } from './useParserDebugAssets'
 import { useMainContentBindings } from './useMainContentBindings'
 import { useAppRuntimeOrchestration } from './useAppRuntimeOrchestration'
-import type { RealtimeSessionState } from './useRealtimeSession'
 import { useAppWorkflowBindings } from './useAppWorkflowBindings'
 import { usePresentationHeaderBindings } from './presentation/usePresentationHeaderBindings'
 import { usePresentationMainContentBindings } from './presentation/usePresentationMainContentBindings'
@@ -46,29 +41,13 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     tutorialAutoStartEnabled,
     showRealtimeStatus,
     showReloadControls,
-    showTextSearchView,
     appEmbedMode,
-    viewMode,
-    viewModeOptions,
-    currentViewLabel,
-    handleViewModeSelect,
     splitSize,
-    splitVerticalSize,
     detailViewCollapsed,
     toggleDetailView,
     ensureDetailViewExpanded,
   } = useAppViewState()
   const parser = new LogParser()
-
-  // 数字 1..N 直接切视图，顺序与顶栏标签一致（输入框里不生效由热键层保证）
-  useHotkeys({
-    enabled: () => viewModeOptions.value.length > 1,
-    bindings: () =>
-      viewModeOptions.value.slice(0, 9).map((option, index) => ({
-        key: String(index + 1),
-        run: () => handleViewModeSelect(option.key),
-      })),
-  })
 
   const tasks = shallowRef<TaskInfo[]>([])
   const selectedTask = shallowRef<TaskInfo | null>(null)
@@ -116,7 +95,7 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     while (taskDetailLru.length > TASK_DETAIL_CACHE_LIMIT) {
       const evictKey = taskDetailLru[taskDetailLru.length - 1]
       if (!evictKey) break
-      // 选中任务永不降级：详情面板/流程图正在用它。
+      // 选中任务永不降级：详情面板正在用它。
       if (taskKeyOf(selectedTask.value) === evictKey) break
       const skeleton = skeletonByTaskKey.get(evictKey)
       taskDetailLru.pop()
@@ -174,61 +153,12 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
   const { resetParserDebugAssets } = useParserDebugAssets({ parser })
 
   const {
-    textSearchLoadedTargets,
-    textSearchLoadedDefaultTargetId,
-    deferredTextSearchTargets,
-    deferredTextSearchDefaultTargetId,
-    hasDeferredTextSearchTargets,
-    setTextSearchLoadedTargets,
-    pickPreferredLogTargetId,
-    clearDeferredTextSearchTargets,
-    ensureTextSearchTargetsHydrated,
-    ensureDeferredTargetContent,
-    findDeferredTargetWithContent,
-    setDeferredTextSearchTargets,
-  } = useTextSearchTargets()
-
-  const shouldMaintainRealtimeTextTargets = showTextSearchView
-
-  // 文本搜索 view model 在根部创建唯一一份并 provide：
-  // 独立页与分屏共用同一状态（查询/结果/目标同步），懒加载策略也只在这一处生效
-  provideTextSearchSharedViewModel({
-    loadedTargets: textSearchLoadedTargets as unknown as Ref<
-      { id: string; label: string; fileName: string; content: string }[] | undefined
-    >,
-    loadedDefaultTargetId: textSearchLoadedDefaultTargetId as unknown as Ref<string | undefined>,
-    hasDeferredLoadedTargets: hasDeferredTextSearchTargets as unknown as Ref<boolean | undefined>,
-    ensureLoadedTargets: ensureTextSearchTargetsHydrated as unknown as Ref<
-      (() => Promise<void>) | undefined
-    >,
-    ensureTargetContentLoaded: ensureDeferredTargetContent,
-    findTargetContainingLocate: findDeferredTargetWithContent,
-  })
-
-  const syncRealtimeLoadedTarget = (session: RealtimeSessionState) => {
-    if (!shouldMaintainRealtimeTextTargets) return
-    const targetId = `realtime:${session.sessionId}`
-    setTextSearchLoadedTargets(
-      [
-        {
-          id: targetId,
-          label: `realtime/${session.sessionId}.log`,
-          fileName: `realtime-${session.sessionId}.log`,
-          content: (session.lines ?? []).join('\n'),
-        },
-      ],
-      targetId,
-    )
-  }
-
-  const {
     handleSelectTask,
     handleSelectNode,
     handleSelectAction,
     handleSelectRecognition,
     handleSelectFlowItem,
     showTaskDrawer,
-    showDetailDrawer,
     showAboutModal,
     showSettingsModal,
     showFileLoadingModal,
@@ -258,6 +188,7 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     realtimeParseFailed,
     bridgeRecognitionImages,
     bridgeRecognitionImageRefs,
+    bridgeRecognitionFrameCache,
     bridgeRecognitionLoading,
     bridgeRecognitionError,
     bridgeNodeDefinition,
@@ -272,9 +203,7 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     appEmbedMode,
     isVscodeLaunchEmbed,
     bridgeThemeUpdatedEvent: BRIDGE_THEME_UPDATED_EVENT,
-    shouldMaintainRealtimeTextTargets,
     parser,
-    textSearchLoadedDefaultTargetId,
     selectedNode,
     selectedFlowItemId,
     asRecord,
@@ -285,9 +214,6 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     buildNodeFlowItems,
     flattenFlowItems,
     applyParsedTasks,
-    syncRealtimeLoadedTarget,
-    clearDeferredTextSearchTargets,
-    setTextSearchLoadedTargets,
     resetParserDebugAssets,
     resetAnalysisState,
   })
@@ -306,7 +232,6 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     currentTourSectionTitle,
     currentTourSectionStepIndex,
     currentTourSectionStepTotal,
-    resolveCurrentTourTarget,
     handleTourViewportChange,
     handleTourPrev,
     handleTourNext,
@@ -324,8 +249,6 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     stopRealtimeSession,
     resetAnalysisState,
     resetParserDebugAssets,
-    setDeferredTextSearchTargets,
-    pickPreferredLogTargetId,
     applyParsedTasks,
     onTaskSummaries: (summaries, progress) => {
       parseTaskSummaries.value = summaries
@@ -343,8 +266,17 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     handleFileLoadingStart,
     handleFileLoadingEnd,
     steps: TOUR_STEPS,
+    prepareTourStep: (stepId) => {
+      showTaskDrawer.value = false
+      if (!selectedTask.value && tasks.value[0]) handleSelectTask(tasks.value[0])
+      ensureDetailViewExpanded()
+      if (stepId === 'review-evidence' && !selectedNode.value) {
+        const nodes = selectedTask.value?.nodes ?? []
+        const node = nodes.find((item) => item.status === 'failed') ?? nodes[0]
+        if (node) handleSelectNode(node)
+      }
+    },
     isMobile,
-    viewMode,
     showAboutModal,
     getTasksLength: () => tasks.value.length,
     loadTutorialSampleLog: async () => {
@@ -370,45 +302,10 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     isVSCode,
   )
 
-  // 首次解析出数据后，趁空闲预热流程图：FlowchartView 是异步组件，进去还要再等
-  // ELK 的 chunk 下载与 worker 启动，画布会空白几秒。预热把这些提前到空闲时间，
-  // 又不会给没打开过日志的首屏增加下载量。
-  let flowchartWarmedUp = false
-  const warmUpFlowchart = () => {
-    void import('../../FlowchartView.vue')
-    void import('../../../utils/flowchartBuilder').then(({ preloadFlowchartLayout }) =>
-      preloadFlowchartLayout(),
-    )
-  }
-  watch(
-    () => tasks.value.length,
-    (taskCount) => {
-      if (flowchartWarmedUp || taskCount === 0) return
-      flowchartWarmedUp = true
-      if (typeof window.requestIdleCallback === 'function') {
-        window.requestIdleCallback(warmUpFlowchart, { timeout: 3000 })
-        return
-      }
-      window.setTimeout(warmUpFlowchart, 500)
-    },
-  )
-
-  const isDark = computed(() => propsIsDark.value)
-
-  // 详情面板 → 文本搜索的原文定位桥
-  const { pendingTextSearchRequest, requestTextSearch, consumeTextSearchRequest } =
-    useTextSearchBridge()
-
-  const handleSearchNodeInSource = (keyword: string, locate?: string) => {
-    requestTextSearch(keyword, locate)
-    handleViewModeSelect('search')
-  }
-
   const {
     processViewMobileProps,
     processViewDesktopProps,
     detailViewProps,
-    textSearchViewProps,
     processViewEventHandlers,
   } = useMainContentBindings({
     filteredTasks,
@@ -430,23 +327,14 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     selectedFlowItemId,
     bridgeRecognitionImages,
     bridgeRecognitionImageRefs,
+    bridgeRecognitionFrameCache,
     bridgeRecognitionLoading,
     bridgeRecognitionError,
     bridgeNodeDefinition,
     bridgeNodeDefinitionLoading,
     bridgeNodeDefinitionError,
     bridgeOpenCrop,
-    isDark,
-    textSearchLoadedTargets,
-    textSearchLoadedDefaultTargetId,
-    hasDeferredTextSearchTargets,
-    ensureTextSearchTargetsHydrated,
     handleSelectTask,
-    handleSearchNodeInSource,
-    pendingTextSearchRequest,
-    consumeTextSearchRequest,
-    ensureDeferredTargetContent,
-    findDeferredTargetWithContent,
     handleFileUpload,
     handleContentUpload,
     handleSelectNode,
@@ -458,70 +346,26 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     showTaskDrawer,
   })
 
-  // 顶栏要显示「当前在看哪份日志」：主日志的显示名与完整路径从已加载（或待加载）的搜索目标里取。
-  // 取不到（例如 VS Code iframe 复用宿主数据）就留空，顶栏不显示这一段，不要瞎猜。
-  const loadedLogTarget = computed(() => {
-    const loaded = textSearchLoadedTargets.value ?? []
-    if (loaded.length > 0) {
-      return loaded.find((target) => target.id === textSearchLoadedDefaultTargetId.value) ?? loaded[0]
-    }
-    const deferred = deferredTextSearchTargets.value ?? []
-    if (deferred.length > 0) {
-      return (
-        deferred.find((target) => target.id === deferredTextSearchDefaultTargetId.value) ??
-        deferred[0]
-      )
-    }
-    return null
-  })
-
-  const loadedLogName = computed(
-    () => loadedLogTarget.value?.fileName || loadedLogTarget.value?.label || '',
-  )
-
-  const loadedLogPath = computed(() => {
-    const label = loadedLogTarget.value?.label || ''
-    // label 常常就是同名文件（没走目录选择），这时别在 tooltip 里重复一遍
-    return label && label !== loadedLogTarget.value?.fileName ? label : ''
-  })
-
   const { headerBarProps, headerBarEventHandlers } = usePresentationHeaderBindings({
     propsIsDark,
     onToggleTheme,
     isMobile,
     isVscodeLaunchEmbed,
-    viewMode,
-    viewModeOptions,
-    currentViewLabel,
-    handleViewModeSelect,
     showTaskDrawer,
     showSettingsModal,
     showAboutModal,
-    loadedLogName,
-    loadedLogPath,
   })
 
   const { mainContentProps, mainContentEventHandlers } = usePresentationMainContentBindings({
-    viewMode,
     isMobile,
     splitSize,
-    splitVerticalSize,
     showTaskDrawer,
-    showDetailDrawer,
     filteredTasks,
-    tasks,
     selectedTask,
-    selectedNode,
-    selectedFlowItemId,
-    pendingScrollNodeId,
-    textSearchViewProps,
     processViewMobileProps,
     processViewDesktopProps,
     processViewEventHandlers,
     detailViewProps,
-    onSelectTask: handleSelectTask,
-    onUploadFile: handleFileUpload,
-    onUploadContent: handleContentUpload,
     onMobileTaskSelect: handleMobileSelectTask,
     onToggleDetailView: toggleDetailView,
   })
@@ -574,11 +418,6 @@ export const useAppRootViewModel = ({ propsIsDark, onToggleTheme }: UseAppRootVi
     'tour-skip': handleTourSkip,
     'start-tutorial': openTutorialFromAbout,
   }
-
-  watch(viewMode, () => {
-    if (!tourActive.value) return
-    void resolveCurrentTourTarget()
-  })
 
   onMounted(() => {
     window.addEventListener('resize', handleTourViewportChange)

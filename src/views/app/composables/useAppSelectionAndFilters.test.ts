@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NodeInfo, TaskInfo } from '../../../types'
 import { useAppSelectionAndFilters } from './useAppSelectionAndFilters'
 
-describe('mobile detail drawer selection', () => {
-  it('stays closed across realtime node replacement and reopens on explicit selection', async () => {
+describe('mobile execution selection', () => {
+  it('only triggers selection effects for explicit selections, not realtime replacements', async () => {
     const selectedNode = shallowRef<NodeInfo | null>(null)
     const afterSelect = vi.fn()
     const state = useAppSelectionAndFilters({
@@ -23,17 +23,16 @@ describe('mobile detail drawer selection', () => {
 
     state.handleSelectNode(initialNode)
     await nextTick()
-    expect(state.showDetailDrawer.value).toBe(true)
+    expect(selectedNode.value).toBe(initialNode)
     expect(afterSelect).toHaveBeenCalledOnce()
 
-    state.showDetailDrawer.value = false
     const refreshedNode = { node_id: 7 } as NodeInfo
     selectedNode.value = refreshedNode
     await nextTick()
-    expect(state.showDetailDrawer.value).toBe(false)
+    expect(afterSelect).toHaveBeenCalledOnce()
 
     state.handleSelectNode(refreshedNode)
-    expect(state.showDetailDrawer.value).toBe(true)
+    expect(selectedNode.value).toBe(refreshedNode)
     expect(afterSelect).toHaveBeenCalledTimes(2)
   })
 })

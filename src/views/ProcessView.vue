@@ -4,22 +4,13 @@ import { NCard } from 'naive-ui'
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css'
 import type { TaskInfo, NodeInfo } from '../types'
 import type { LogParser } from '@windsland52/maa-log-parser'
-import type { LoadedTextFile } from './process/utils/fileLoadingHelpers'
 import type { PrimaryLogFile, PrimaryLogSelectionOption } from '../utils/logFileDiscovery'
 import { useProcessViewController } from './process/composables/useProcessViewController'
 import { useHotkeys } from '../composables/useHotkeys'
-import { buildSearchHitBindings } from '../utils/hotkeys'
-import { useNodeNavigationHotkeys } from './process/composables/useNodeNavigationHotkeys'
 import { resolveTaskNavStepIndex } from './process/utils/taskNavStep'
-import {
-  isHotkeyPanelRendered,
-  useActiveHotkeyPanel,
-  useHotkeyPanelTracking,
-} from './process/composables/hotkeyPanel'
 import ProcessMobileToolbar from './process/components/ProcessMobileToolbar.vue'
 import ProcessContentSection from './process/components/ProcessContentSection.vue'
 import PrimaryLogSelectionModal from './process/components/PrimaryLogSelectionModal.vue'
-import type { NodeNavMode } from './process/composables/useNodeNavSearch'
 
 const props = defineProps<{
   tasks: TaskInfo[]
@@ -56,7 +47,6 @@ const emit = defineEmits<{
     errorImages?: Map<string, string>,
     visionImages?: Map<string, string>,
     waitFreezesImages?: Map<string, string>,
-    textFiles?: LoadedTextFile[],
     primaryLogFiles?: PrimaryLogFile[],
   ]
   'select-node': [node: NodeInfo]
@@ -127,27 +117,14 @@ const {
   showReloadControls,
   taskListCollapsed,
   taskListSize,
-  nodeNavCollapsed,
-  nodeNavSize,
   toggleTaskList,
-  toggleNodeNav,
   activeTaskIndex,
   followLast,
   currentNodes,
   handleTabChange,
   toggleFollowLast,
   stopFollowOnScrollUp,
-  scrollToNode,
   safeScrollToItem,
-  nodeNavSearchText,
-  normalizedNodeNavSearchText,
-  nodeNavFailedOnly,
-  nodeNavMode,
-  setNodeNavMode,
-  toggleNodeNavFailedOnly,
-  nodeNavItems,
-  nodeNavEmptyDescription,
-  nodeNavFailedCount,
   folderInputRef,
   fileInputRef,
   reloadOptions,
@@ -166,7 +143,6 @@ const {
   handleFlowItemClick,
   handleVirtualScrollerMounted,
   setTaskListPanelRef,
-  setNodeNavPanelRef,
 } = useProcessViewController({
   props,
   followLast: followLastModel,
@@ -175,25 +151,13 @@ const {
     onSelectTask: (task) => emit('select-task', task),
     onUploadFile: (file, requestedSelectPrimaryLogs) =>
       emit('upload-file', file, requestedSelectPrimaryLogs ?? selectPrimaryLogs),
-    onUploadContent: (
-      content,
-      errorImages,
-      visionImages,
-      waitFreezesImages,
-      textFiles,
-      primaryLogFiles,
-    ) => {
-      emit(
-        'upload-content',
-        content,
-        errorImages,
-        visionImages,
-        waitFreezesImages,
-        textFiles,
-        primaryLogFiles,
-      )
+    onUploadContent: (content, errorImages, visionImages, waitFreezesImages, primaryLogFiles) => {
+      emit('upload-content', content, errorImages, visionImages, waitFreezesImages, primaryLogFiles)
     },
-    onSelectNode: (node: NodeInfo) => emit('select-node', node),
+    onSelectNode: (node: NodeInfo) => {
+      stopFollowOnScrollUp()
+      emit('select-node', node)
+    },
     onSelectAction: (node: NodeInfo) => emit('select-action', node),
     onSelectRecognition: (node: NodeInfo, attemptIndex: number) => {
       emit('select-recognition', node, attemptIndex)
@@ -205,53 +169,6 @@ const {
     onFileLoadingEnd: () => emit('file-loading-end'),
     onScrollDone: () => emit('scroll-done'),
   },
-})
-
-// j/↓ 下一个节点、k/↑ 上一个节点。两个面板的列表顺序不同（时间线按执行顺序、
-// 导航列表按当前模式），所以跟随“最后交互过的面板”；记录见 hotkeyPanel.ts
-useHotkeyPanelTracking()
-const activeHotkeyPanel = useActiveHotkeyPanel()
-const isTimelineHotkeyPanel = () =>
-  activeHotkeyPanel.value !== 'node-nav' || !isHotkeyPanelRendered('node-nav')
-
-const { step: stepTimelineNode } = useNodeNavigationHotkeys({
-  items: currentNodes,
-  isCurrent: (node) => props.selectedNode != null && node.node_id === props.selectedNode.node_id,
-  enabled: isTimelineHotkeyPanel,
-  onSelect: (node, index, delta) => {
-    if (delta < 0) {
-      stopFollowOnScrollUp()
-    }
-    handleNodeClick(node)
-    void scrollToNode(index)
-  },
-})
-
-// 有搜索词时 n/N 在命中里前后跳（时间线列表同样被这个搜索词过滤）
-useHotkeys({
-  enabled: () => isTimelineHotkeyPanel() && Boolean(normalizedNodeNavSearchText.value),
-  bindings: () => buildSearchHitBindings(stepTimelineNode),
-})
-
-// f 切换“仅失败/仅异常”（与漏斗、弹窗筛选同一个开关）；Esc 先关筛选、再清空搜索
-useHotkeys({
-  enabled: () => nodeNavItems.value.length > 0 || Boolean(nodeNavSearchText.value),
-  bindings: () => [
-    { key: 'f', run: () => toggleNodeNavFailedOnly() },
-    {
-      key: 'Escape',
-      allowInEditable: true,
-      run: () => {
-        if (nodeNavFailedOnly.value) {
-          toggleNodeNavFailedOnly()
-          return
-        }
-        if (nodeNavSearchText.value) {
-          nodeNavSearchText.value = ''
-        }
-      },
-    },
-  ],
 })
 
 // [ / ] 切换任务（顺序同任务列表，两端夹住）。Shift 变体一并注册，
@@ -273,6 +190,22 @@ useHotkeys({
   ],
 })
 
+const seekNode = (index: number, flowItemId?: string) => {
+  if (index === -1 && props.selectedTask) {
+    stopFollowOnScrollUp()
+    emit('select-task', props.selectedTask)
+    void safeScrollToItem(0)
+    return
+  }
+  const node = currentNodes.value[index]
+  if (!node) return
+  if (flowItemId) handleFlowItemClick(node, flowItemId)
+  else handleNodeClick(node)
+  void safeScrollToItem(index)
+}
+
+defineExpose({ seekNode })
+
 void folderInputRef
 void fileInputRef
 </script>
@@ -283,7 +216,13 @@ void fileInputRef
     data-tour="analysis-process-root"
     :bordered="false"
     style="height: 100%; overflow: visible"
-    content-style="display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: visible"
+    :content-style="{
+      display: 'flex',
+      flexDirection: 'column',
+      minHeight: 0,
+      overflow: 'visible',
+      padding: tasks.length ? '0' : undefined,
+    }"
   >
     <!-- 移动端工具栏 -->
     <process-mobile-toolbar
@@ -304,7 +243,7 @@ void fileInputRef
       :tasks="tasks"
       :selected-task="selectedTask"
       :selected-node="selectedNode"
-      :selected-flow-item-id="props.selectedFlowItemId ?? null"
+      :selected-flow-item-id="selectedFlowItemId"
       :is-mobile="isMobile"
       :settings-display-mode="settings.displayMode"
       :detail-view-collapsed="!!detailViewCollapsed"
@@ -323,19 +262,9 @@ void fileInputRef
       :follow-last="followLast"
       :pending-scroll-node-id="pendingScrollNodeId"
       :task-list-collapsed="taskListCollapsed"
-      :node-nav-collapsed="nodeNavCollapsed"
       :task-list-size="taskListSize"
-      :node-nav-size="nodeNavSize"
       :active-task-index="activeTaskIndex"
-      :node-nav-items="nodeNavItems"
-      :node-nav-search-text="nodeNavSearchText"
-      :normalized-node-nav-search-text="normalizedNodeNavSearchText"
-      :node-nav-failed-only="nodeNavFailedOnly"
-      :node-nav-failed-count="nodeNavFailedCount"
-      :node-nav-mode="nodeNavMode"
-      :node-nav-empty-description="nodeNavEmptyDescription"
       :set-task-list-panel-ref="setTaskListPanelRef"
-      :set-node-nav-panel-ref="setNodeNavPanelRef"
       :on-tauri-open="handleTauriOpen"
       :on-tauri-open-folder="handleTauriOpenFolder"
       :on-v-s-code-open="handleVSCodeOpen"
@@ -349,17 +278,11 @@ void fileInputRef
       :on-select-recognition="handleRecognitionClick"
       :on-select-flow-item="handleFlowItemClick"
       :on-update-task-list-size="(value) => (taskListSize = value)"
-      :on-update-node-nav-size="(value) => (nodeNavSize = value)"
       :on-toggle-task-list="toggleTaskList"
-      :on-toggle-node-nav="toggleNodeNav"
       :on-expand-detail="() => onExpandDetailView?.()"
       :on-select-task-index="handleTabChange"
       :on-locate-task-failure="(index, nodeId) => emit('locate-failure', index, nodeId)"
       :on-toggle-follow="toggleFollowLast"
-      :on-update-node-nav-search-text="(value) => (nodeNavSearchText = value)"
-      :on-update-node-nav-mode="(value: NodeNavMode) => setNodeNavMode(value)"
-      :on-toggle-node-nav-failed-only="toggleNodeNavFailedOnly"
-      :on-select-node-nav="scrollToNode"
       :on-manual-scroll-up="stopFollowOnScrollUp"
       :safe-scroll-to-item="safeScrollToItem"
     />

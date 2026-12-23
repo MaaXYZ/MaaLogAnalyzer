@@ -10,15 +10,9 @@ interface UsePresentationHeaderBindingsOptions {
   onToggleTheme: () => void
   isMobile: UseAppPresentationBindingsOptions['isMobile']
   isVscodeLaunchEmbed: boolean
-  viewMode: UseAppPresentationBindingsOptions['viewMode']
-  viewModeOptions: UseAppPresentationBindingsOptions['viewModeOptions']
-  currentViewLabel: UseAppPresentationBindingsOptions['currentViewLabel']
-  handleViewModeSelect: (key: string) => void
   showTaskDrawer: UseAppPresentationBindingsOptions['showTaskDrawer']
   showSettingsModal: UseAppPresentationBindingsOptions['showSettingsModal']
   showAboutModal: UseAppPresentationBindingsOptions['showAboutModal']
-  loadedLogName: UseAppPresentationBindingsOptions['loadedLogName']
-  loadedLogPath: UseAppPresentationBindingsOptions['loadedLogPath']
 }
 
 export const usePresentationHeaderBindings = (options: UsePresentationHeaderBindingsOptions) => {
@@ -27,13 +21,6 @@ export const usePresentationHeaderBindings = (options: UsePresentationHeaderBind
   const allowThemeToggle = computed(() => !options.isVscodeLaunchEmbed && !isNativeVSCodeHost)
 
   const mobileMenuOptions = computed<DropdownMixedOption[]>(() => [
-    ...options.viewModeOptions.value.map((opt) => ({
-      type: 'option' as const,
-      label: opt.label,
-      key: `view-${opt.key}`,
-      icon: opt.icon,
-    })),
-    { type: 'divider' as const, key: 'd1' },
     { type: 'option' as const, label: '设置', key: 'settings', icon: () => h(SettingOutlined) },
     { type: 'option' as const, label: '关于', key: 'about', icon: () => h(InfoCircleOutlined) },
     ...(allowThemeToggle.value
@@ -49,9 +36,7 @@ export const usePresentationHeaderBindings = (options: UsePresentationHeaderBind
   ])
 
   const handleMobileMenuSelect = (key: string) => {
-    if (key.startsWith('view-')) {
-      options.handleViewModeSelect(key.replace('view-', ''))
-    } else if (key === 'settings') {
+    if (key === 'settings') {
       options.showSettingsModal.value = true
     } else if (key === 'about') {
       options.showAboutModal.value = true
@@ -62,19 +47,13 @@ export const usePresentationHeaderBindings = (options: UsePresentationHeaderBind
 
   const { headerBarProps, headerBarEventHandlers } = useHeaderBarBindings({
     isMobile: options.isMobile,
-    currentViewLabel: options.currentViewLabel,
-    viewMode: options.viewMode,
-    viewModeOptions: options.viewModeOptions,
     mobileMenuOptions,
     isVscodeLaunchEmbed: options.isVscodeLaunchEmbed,
     isDark,
     showTaskDrawer: options.showTaskDrawer,
     showSettingsModal: options.showSettingsModal,
     showAboutModal: options.showAboutModal,
-    loadedLogName: options.loadedLogName,
-    loadedLogPath: options.loadedLogPath,
     handleMobileMenuSelect,
-    handleViewModeSelect: options.handleViewModeSelect,
     toggleTheme: options.onToggleTheme,
   })
 
