@@ -22,6 +22,7 @@ const index = ref(0)
 const annotations = ref(true)
 const full = ref(false)
 const frames = computed(() => preview?.value?.frames ?? [])
+const stale = computed(() => preview?.value?.stale === true)
 watch(
   [() => preview?.value?.selection, () => frames.value[0]?.source, () => frames.value.length],
   () => {
@@ -162,6 +163,7 @@ function onLoad(event: Event) {
           :object-fit="focused ? 'cover' : 'contain'"
           @load="onLoad"
         />
+        <n-text v-if="stale" class="stale-hint">当前节点暂无截图 · 暂显示上一张</n-text>
       </div>
       <n-text v-if="annotations && markedScreenshot" depth="3" class="legend">
         <span v-if="actionBox"><i class="box" />识别框</span>
@@ -195,8 +197,23 @@ function onLoad(event: Event) {
   padding: 6px 14px;
 }
 .stage {
+  position: relative;
   display: flex;
   justify-content: center;
+}
+.stale-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(17, 18, 22, 0.72);
+  color: #f4f4f5;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .empty-stage {
   flex: 1;

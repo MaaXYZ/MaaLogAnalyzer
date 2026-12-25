@@ -28,7 +28,10 @@ const emit = defineEmits<{
 const theme = useThemeVars()
 const process = useTemplateRef('process')
 const seek = (index: number, flowItemId?: string) => process.value?.seekNode(index, flowItemId)
-const track = useExecutionTrack(() => props.detailViewProps)
+const track = useExecutionTrack(() => props.detailViewProps, {
+  isLiveFollowing: () =>
+    props.processViewProps.isRealtimeStreaming === true && props.processViewProps.followLast === true,
+})
 const { task, steps, active, images, visualTask, selectedNode, selectedFlowItemId, timeline } =
   track
 provide(mobileTrackKey, { track, detail: computed(() => props.detailViewProps), seek })

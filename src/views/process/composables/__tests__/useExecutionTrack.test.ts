@@ -1,4 +1,4 @@
-import { computed, effectScope, ref, shallowRef, type EffectScope } from 'vue'
+import { computed, effectScope, ref, shallowRef, type EffectScope, type Ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NodeInfo, TaskInfo } from '../../../../types'
 import type {
@@ -92,7 +92,7 @@ const createFakeFrameCache = () => {
   return { cache, frames, requested, prefetch, getMaxActive: () => maxActive }
 }
 
-const setupTrack = (frameCache?: BridgeRecognitionFrameCache) => {
+const setupTrack = (frameCache?: BridgeRecognitionFrameCache, liveFollowing?: Ref<boolean>) => {
   const selectedTask = shallowRef<TaskInfo | null>(null)
   const selectedNode = shallowRef<NodeInfo | null>(null)
   const selectedFlowItemId = ref<string | null>(null)
@@ -108,7 +108,12 @@ const setupTrack = (frameCache?: BridgeRecognitionFrameCache) => {
   )
   const scope = effectScope()
   scopes.push(scope)
-  const track = scope.run(() => useExecutionTrack(() => detail.value))!
+  const track = scope.run(() =>
+    useExecutionTrack(
+      () => detail.value,
+      liveFollowing ? { isLiveFollowing: () => liveFollowing.value } : undefined,
+    ),
+  )!
   return { selectedTask, selectedNode, selectedFlowItemId, track }
 }
 
@@ -170,5 +175,44 @@ describe('useExecutionTrack', () => {
       expect(cache.requested.filter((id) => id === evictedId)).toHaveLength(2)
     })
     expect(cache.frames.value.has(`1:${evictedId}`)).toBe(true)
+  })
+
+  it('holds the previous frame while following a live node that has no screenshot yet', () => {
+    const liveFollowing = ref(false)
+    const framedNodes = Array.from({ length: 8 }, (_, index) =>
+      nodeWithRecognition(index + 1, true),
+    )
+    const unframedNode = {
+      task_id: 1,
+      node_id: 9,
+      name: 'Node 9',
+      status: 'running',
+      ts: '00:00:09.000',
+      next_list: [],
+      node_details: { name: 'Node 9', node_id: 9 },
+    } as unknown as NodeInfo
+    const { selectedTask, selectedNode, track } = setupTrack(undefined, liveFollowing)
+    selectedTask.value = makeTask([...framedNodes, unframedNode])
+    expect(track.visualTask.value).toBe(true)
+
+    selectedNode.value = framedNodes[7]!
+    expect(track.preview.value?.frames[0]?.source).toBe('frame-8.jpg')
+    expect(track.preview.value?.stale).toBeUndefined()
+
+    liveFollowing.value = true
+    selectedNode.value = unframedNode
+    expect(track.preview.value?.stale).toBe(true)
+    expect(track.preview.value?.frames[0]?.source).toBe('frame-8.jpg')
+    expect(track.timeline.value.currentFrame).toBeUndefined()
+
+    liveFollowing.value = false
+    expect(track.preview.value).toBeNull()
+    liveFollowing.value = true
+
+    const framedNode = nodeWithRecognition(9, true)
+    selectedTask.value = makeTask([...framedNodes, framedNode])
+    selectedNode.value = framedNode
+    expect(track.preview.value?.stale).toBeUndefined()
+    expect(track.preview.value?.frames[0]?.source).toBe('frame-9.jpg')
   })
 })
